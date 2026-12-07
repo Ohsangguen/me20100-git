@@ -132,3 +132,28 @@ class TestTracking:
         assert np.all(dq <= R.max_velocity + 1e-9)
         assert np.all(res.q_act >= R.lower - 1e-9) and np.all(res.q_act <= R.upper + 1e-9)
         assert res.metrics()["compute_ms"] < 25.0      # ~1.5 ms alone; generous for a loaded machine
+
+
+class TestControllerServoModel:
+    """The controller may believe a servo lag different from the true one (tau_model)."""
+
+    def test_horizon_uses_the_believed_lag(self):
+        from tracker import TrackerConfig
+        base = TrackerConfig(strategy="predictive", dt=1 / 30, servo_tau=0.2)
+        wrong = TrackerConfig(strategy="predictive", dt=1 / 30, servo_tau=0.2, tau_model=0.08)
+        assert base.prediction_horizon == pytest.approx(0.2 + 1 / 30)            # tau + dt (1 - 0.5) / 0.5
+        assert wrong.prediction_horizon == pytest.approx(0.08 + 1 / 30)
+        assert base.prediction_horizon - wrong.prediction_horizon == pytest.approx(0.12)
+
+    def test_identified_lag_tracks_better_than_the_assumed_one(self):
+        # true servo: tau = 0.20 s (identified on the real arm). A face swaying at 0.8 m/s is tracked with a
+        # smaller error when the controller aims 0.20 s ahead than when it believes the 0.08 s assumed at first
+        import math
+        import trajectories as traj
+        from simulate import run
+        from tracker import TrackerConfig
+        tr = traj.lateral([0.9, 0.0, 0.5], 0.5, 2 * math.pi * 0.5 / 0.8, 8.0)
+        err = {tm: run(tr, TrackerConfig(strategy="predictive", dt=1 / 30, servo_tau=0.2, tau_model=tm)).metrics()["settled_error_deg"]
+               for tm in (0.08, 0.2)}
+        assert err[0.2] < 0.6 * err[0.08]
+        assert err[0.2] < 3.0

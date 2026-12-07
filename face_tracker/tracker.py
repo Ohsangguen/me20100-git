@@ -56,6 +56,7 @@ class TrackerConfig:
     strategy: str = "jacobian"
     dt: float = 1.0 / 30.0          # control period [s]
     servo_tau: float = 0.05         # first-order servo lag [s]; 0 = ideal servos
+    tau_model: float = None         # the servo lag the CONTROLLER believes [s]; None = it knows servo_tau
     max_velocity: float = None      # joint speed limit [rad/s]; None = robot file
     max_accel: float = None         # joint acceleration limit of the command [rad/s^2]; None = off
     kappa: float = 0.5              # fraction of the pointing error removed per period
@@ -119,7 +120,8 @@ class TrackerConfig:
         period behaves like a delay of dt (1 - kappa) / kappa) and `lead`
         extra periods."""
         k = self.gain * self.dt
-        return self.servo_tau + self.dt * ((1.0 - k) / k + self.lead)
+        tau = self.servo_tau if self.tau_model is None else self.tau_model
+        return tau + self.dt * ((1.0 - k) / k + self.lead)
 
 
 @dataclass

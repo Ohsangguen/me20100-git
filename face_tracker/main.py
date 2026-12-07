@@ -8,6 +8,7 @@
     python main.py track --csv grader.csv --perception camera --real     # phone camera, measured real-arm settings
     python main.py benchmark --n 200 --seed 2026
     python main.py benchmark --n 100 --perception camera --latencies 0.1 0.3 --fps 18
+    python main.py identify --session data/real_sessions/track_20261103_014608.csv   # servo tau by PINN (needs PyTorch)
 
 Trajectories: static, line, lateral, stop_go, circle, waypoints, approach, bob,
 wander, diagonal, random, or --csv (t,x,y,z).
@@ -60,9 +61,11 @@ def make_trajectory(args):
 
 
 # measured on the real SO-101 + iPhone (lerobot_tools/track_face_real.py, 2026-11-03):
-# 45 deg/s, 250 deg/s^2, ~18 fps, 0.3 s camera-to-command latency, ~10 % missed detections
+# 45 deg/s, 250 deg/s^2, ~18 fps, 0.3 s camera-to-command latency, ~10 % missed detections.
+# servo_tau: 0.08 s was assumed at first; the PINN identification on three logged sessions
+# (pinn_servo.py, results/pinn_servo_summary.txt) gives 0.18-0.24 s, mean 0.20 s
 REAL = dict(max_velocity=math.radians(45), max_accel=math.radians(250), camera_fps=18.0, latency=0.3,
-            pixel_noise=8.0, size_noise=0.03, detect_prob=0.9, servo_tau=0.08)
+            pixel_noise=8.0, size_noise=0.03, detect_prob=0.9, servo_tau=0.20)
 
 
 def config_from_args(args):
@@ -72,7 +75,8 @@ def config_from_args(args):
               pixel_noise=args.pixel_noise, size_noise=args.size_noise, detect_prob=args.detect_prob,
               estimator_order=args.order, compensate_latency=not args.no_latency_compensation,
               coast=args.coast, lost_after=args.lost_after, scan=not args.no_scan, deadband_deg=args.deadband,
-              fov_scale=args.fov_scale, mount_error_deg=args.mount_error, latency_error=args.latency_error)
+              fov_scale=args.fov_scale, mount_error_deg=args.mount_error, latency_error=args.latency_error,
+              tau_model=args.tau_model)
     if args.real:
         kw.update(REAL)
         kw["perception"] = "camera"
@@ -141,6 +145,8 @@ def add_tracker_args(p):
     p.add_argument("--strategy", default="predictive", choices=STRATEGIES)
     p.add_argument("--rate", type=float, default=30.0, help="control rate [Hz]")
     p.add_argument("--tau", type=float, default=0.05, help="servo lag time constant [s]")
+    p.add_argument("--tau-model", type=float, default=None,
+                   help="servo lag the controller believes [s] (default: the true one); e.g. 0.08 = before the PINN identification")
     p.add_argument("--max-velocity", type=float, default=None, help="joint speed limit [rad/s]")
     p.add_argument("--accel", type=float, default=None, help="joint acceleration limit of the command [rad/s^2]")
     p.add_argument("--noise", type=float, default=0.0, help="oracle: face measurement noise [m]")
@@ -167,6 +173,26 @@ def add_tracker_args(p):
     p.add_argument("--real", action="store_true",
                    help="measured real SO-101 + iPhone settings: camera perception, 45 deg/s, 250 deg/s^2, "
                         "18 fps, 0.3 s latency, 8 px noise, 90 %% detection")
+
+
+def cmd_identify(args):
+    import pinn_servo as ps
+    t, u, q = ps.load_session(args.session, args.joint)
+    t0, t1 = ps.active_window(t, u, args.window)
+    tw, uw, qw = ps.window(t, u, q, t0, t1)
+    print(f"session: {args.session}, joint {args.joint}, {len(t)} samples over {t[-1]:.0f} s; "
+          f"window {t0:.0f}-{t1:.0f} s ({len(tw)} samples)")
+    tau_ls, e_ls = ps.fit_tau_least_squares(tw, uw, qw)
+    print(f"least squares: tau {tau_ls:.3f} s (simulated response rms {e_ls:.2f} deg)")
+    try:
+        r = ps.fit_pinn(tw, uw, qw, adam_steps=args.steps, verbose=True)
+    except ImportError:
+        sys.exit("the PINN needs PyTorch: pip install torch")
+    print(f"PINN: tau {r['tau']:.3f} s (network rms {ps.rms(r['predict'](tw), qw):.2f} deg against the measurement, "
+          f"{r['history']['seconds']:.0f} s of training)")
+    e_tau = ps.rms(ps.simulate_servo(t, u, r["tau"], q[0]), q)
+    print(f"whole session: servo ODE with the PINN tau reproduces the measured angle with rms {e_tau:.2f} deg "
+          f"(command alone: {ps.rms(u, q):.2f} deg)")
 
 
 def main(argv=None):
@@ -209,6 +235,13 @@ def main(argv=None):
                    help="hold the last position so every trajectory lasts at least this long [s]")
     p.add_argument("--start-in-view", action="store_true", help="point the camera at the face at t = 0")
     p.set_defaults(func=cmd_benchmark)
+
+    p = sub.add_parser("identify", help="identify the servo time constant from a real session log with a PINN")
+    p.add_argument("--session", required=True, help="CSV with t, <joint>_cmd, <joint>_present")
+    p.add_argument("--joint", default="pan")
+    p.add_argument("--window", type=float, default=20.0, help="length of the most active window used [s]")
+    p.add_argument("--steps", type=int, default=3000, help="Adam steps before L-BFGS")
+    p.set_defaults(func=cmd_identify)
 
     args = parser.parse_args(argv)
     args.func(args)

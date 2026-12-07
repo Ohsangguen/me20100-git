@@ -2,6 +2,8 @@
 
 **Sanggeun Oh · 20220416**
 
+문서 구분: **결과 보고서** = `REPORT.pdf`(한국어), `REPORT_en.pdf`(영문). 상위 폴더의 `Final_Report_KO.pdf`, `Final_Report_EN.pdf`와 같은 파일이다. **안내문** = 상위 폴더의 `Guide_KO.pdf`, `Guide_EN.pdf`(프로젝트 범위와 요구사항, 직접 작성).
+
 SO-101 로봇팔(5축 + 그리퍼) 끝에 핸드폰을 달고, 움직이는 사람의 얼굴이 항상 카메라 화면 가운데에 오도록 관절 각도를 매 제어 주기마다 계산한다. 실제 로봇 없이 기구학 모델, 서보 모델, 카메라 모델, 가상 얼굴 궤적으로 시뮬레이션하고 추적 성능을 수치로 평가한다.
 
 로봇은 사람이 어디로 갈지 모른다. 궤적은 **세계(world)**의 입력(파일)이고, 제어기는 두 가지 **인지(perception)** 중 하나로만 얼굴을 안다.
@@ -26,13 +28,21 @@ python main.py track --trajectory wander --speed 0.5 --perception camera --laten
 python main.py benchmark --n 100 --seed 2026                                              # oracle: 궤적 100 × 전략 3 × 지연 3 × 주기 3
 python main.py benchmark --n 100 --seed 2026 --perception camera --taus 0.05 --rates 30 --latencies 0 0.1 0.3 0.5 --fps 18 --min-duration 10
 python main.py benchmark --n 100 --seed 2026 --real --taus 0.08 --rates 30 --latencies 0.1 0.3 --min-duration 10
+python main.py benchmark --n 100 --seed 2026 --real --taus 0.08 0.2 --rates 30 --latencies 0.1 0.3 --min-duration 10 --out results/benchmark_real_tau_seed2026.csv
 
+python main.py identify --session data/real_sessions/track_20261103_014608.csv            # PINN으로 서보 시정수 식별 (PyTorch 필요, 약 1분)
+python pinn_experiments.py                         # PINN 실험 4종 → results/pinn_servo_summary.txt, figures/pinn_*.png (CPU 약 15분)
+python tau_study.py                                # 식별된 τ를 제어기에 넣었을 때의 추적 정확도 → results/tau_study_summary.txt
+python main.py track --trajectory lateral --speed 1.0 --strategy predictive --tau 0.2 --tau-model 0.08   # 식별 전 가정: FAIL
+python main.py track --trajectory lateral --speed 1.0 --strategy predictive --tau 0.2                    # PINN 값: SUCCESS
+python make_figures.py                             # figures/ 의 예시 그림 전부 다시 만들기
 ```
 
 - 좌표: 베이스 원점, x 앞, y 왼쪽, z 위(m). 각도 입력은 deg, 내부는 rad.
 - `--strategy`: `ik`(매 주기 역기구학 재계산), `jacobian`(자코비안 속도 제어), `predictive`(얼굴 속도로 지연만큼 앞을 겨냥). `--tau` 서보 지연 시정수(s), `--rate` 제어 주기(Hz), `--max-velocity`·`--accel` 관절 속도·가속도 한계.
 - `--perception camera` 옵션: `--fps`, `--latency`, `--pixel-noise`, `--size-noise`, `--detect-prob`, `--order`(1 등속 / 2 등가속 외삽), `--no-latency-compensation`, `--coast`, `--lost-after`, `--no-scan`, `--deadband`, 제어기 모델 오차 `--fov-scale`·`--mount-error`·`--latency-error`. `--real`은 실측 프리셋.
 - 궤적: `static`, `line`, `lateral`, `stop_go`, `circle`, `waypoints`, `approach`(앞뒤), `bob`(상하), `wander`(3차원), `diagonal`, `random`, 또는 `--csv`(열 t,x,y,z; 열 순서 임의, `#` 주석, 불규칙 샘플링 허용; 첫 행 시각이 0이 됨). 제어기는 파일을 읽지 않는다.
+- `--tau`는 세계(서보)의 참 시정수, `--tau-model`은 제어기가 믿는 값(생략하면 참값). `--real`의 τ는 PINN으로 식별한 0.20 s.
 - 판정: 얼굴이 처음 화면에 들어온 뒤 1 s부터 화면 이탈 ≤ 1 % 이고 rms 조준 오차 ≤ 3° 이면 SUCCESS. 출력에 획득 시각, 3° 도달 시각, 분실 비율, 검출 도착 비율을 함께 찍는다.
 - 로봇 파라미터는 `data/so101.json`이고 `extract_urdf.py`로 공식 URDF(`../data/so101_new_calib.urdf`)에서 추출했다.
 
@@ -48,11 +58,16 @@ python main.py benchmark --n 100 --seed 2026 --real --taus 0.08 --rates 30 --lat
 | `trajectories.py` | 얼굴 궤적 생성기(정지, 직선, 좌우, 급정지, 원호, 랜덤 경유점, 앞뒤 접근, 상하, 3차원 자유 이동, 대각선, CSV) |
 | `simulate.py` | 세계 루프(궤적 → 카메라 → 제어기 → 서보 → 기록)와 지표(rms 오차, 획득·3° 도달 시각, 화면 이탈률, 포화율, 분실률, 추정 오차, 계산 시간) |
 | `benchmark.py` | Part IV. 랜덤 궤적 × 전략 × 지연 × 주기 (× 카메라 지연 × fps) 격자 → `results/*.csv`, 요약 |
+| `pinn_servo.py` | **PINN**: 서보 ODE τ q̇ + q = u의 시정수 τ를 실물 세션 기록에서 식별(τ가 학습 파라미터인 역문제), 데이터 전용 NN 기준선, ODE 해석해, 최소제곱 기준선 |
+| `pinn_experiments.py` | PINN 실험: 합성 검증, 실물 세션 3개 식별, 희소 데이터 NN 대 PINN, 교차 검증 |
+| `tau_study.py` | 식별된 τ가 추적 정확도에 주는 효과(같은 궤적 100개, 제어기 τ 0.08 s 대 0.20 s) |
+| `notebooks/pinn_servo_colab.ipynb` | Google Colab에 올려 "모두 실행"하면 되는 PINN 학습 노트북(모듈과 세션 기록 내장) |
+| `visualize.py`, `make_figures.py` | 오차·카메라 뷰·관절 그래프, 3D 애니메이션(GIF); 예시 그림 일괄 생성 |
 | `web/` | 브라우저 대화형 시뮬레이터: `face_tracker_sim.html`(3D 팔·카메라 화면·그래프·관절 바, 마우스로 얼굴 끌기, CSV 파일 입력, oracle/camera 전환), `engine.js`(Python 엔진의 JS 포팅), `engine_cli.js`(node용, 테스트에서 사용) |
-| `main.py` | CLI (`fk`, `point`, `track`, `benchmark`) |
-| `tests/` | `test_kinematics.py`(단위 27), `test_ik.py`(단위 14), `test_trajectories.py`(단위 12), `test_perception.py`(단위 12), `test_tracker.py`(통합 16), `test_camera_tracking.py`(통합 13), `test_system.py`(시스템 5), `test_grader_files.py`(시스템 8), `test_web_engine.py`(JS 엔진 = Python 엔진 14, node 필요) |
-| `mutation_check.py` | 변이 검사 (21종) |
-| `data/`, `results/`, `figures/` | 로봇 파라미터·예시 궤적(`face_example.csv`, 뒤에서 걸어 들어오는 `face_from_behind.csv`), 결과 CSV와 요약, 그림과 애니메이션(`figures/README_figures.txt`에 각 그림의 명령과 출력) |
+| `main.py` | CLI (`fk`, `point`, `track`, `benchmark`, `identify`) |
+| `tests/` | `test_kinematics.py`(단위 27), `test_ik.py`(단위 14), `test_trajectories.py`(단위 12), `test_perception.py`(단위 12), `test_pinn_servo.py`(단위 11, PyTorch 없으면 4개 건너뜀), `test_tracker.py`(통합 18), `test_camera_tracking.py`(통합 13), `test_system.py`(시스템 5), `test_grader_files.py`(시스템 8), `test_web_engine.py`(JS 엔진 = Python 엔진 14, node 필요) |
+| `mutation_check.py` | 변이 검사 (24종) |
+| `data/`, `results/`, `figures/` | 로봇 파라미터·예시 궤적(`face_example.csv`, 뒤에서 걸어 들어오는 `face_from_behind.csv`), 실물 팔 세션 기록(`real_sessions/`, 열 t, pan_cmd, pan_present 등), 결과 CSV와 요약, 그림과 애니메이션(`figures/README_figures.txt`에 각 그림의 명령과 출력) |
 
 ## 브라우저 시뮬레이터 (`web/face_tracker_sim.html`)
 
@@ -62,12 +77,25 @@ URL 매개변수로 설정을 지정할 수 있다: `face_tracker_sim.html?kind=
 
 `engine.js`는 Python 모듈을 같은 수식·상수·반복 순서로 옮긴 것이며, `tests/test_web_engine.py`가 node로 oracle 6종 + camera 5종 + CSV + 획득 케이스를 실행해 Python과 관절 각도 1e−6 rad 안에서 일치함을 확인한다(node가 없으면 건너뜀). 잡음·누락은 난수 생성기가 달라 통계적으로만 같다.
 
+## PINN: 실물 기록으로 서보 모델 식별
+
+예측 제어는 서보 시정수 τ만큼 앞을 겨냥하므로 τ가 틀리면 조준이 뒤처진다. 처음 가정은 0.08 s였다. `pinn_servo.py`는 실물 SO-101의 추적 세션(명령 각도와 실제 각도)에 물리 정보 신경망을 맞춰 τ를 찾는다: 신경망 q_θ(t), 손실 = 서보 방정식 잔차(자동 미분) + 초기 조건 + 측정 데이터, τ는 학습 파라미터.
+
+| 결과 | 값 |
+|---|---|
+| 합성 데이터(참 τ 0.10 / 0.20 / 0.30 s) | 0.0995 / 0.2003 / 0.2995 s |
+| 실물 세션 3개 | 0.244 / 0.187 / 0.176 s, 평균 **0.20 s** (최소제곱 0.245 / 0.195 / 0.175 s와 일치) |
+| 희소 데이터(8개 중 1개), 빠진 지점 오차 | NN 11.6° / 4.3° / 2.6° → PINN 0.47° / 1.01° / 0.13° |
+| 제어기에 반영했을 때(oracle, 궤적 100개) | 성공 54 % → 87 %, 안정 후 오차 3.99° → 1.60° |
+
+자세한 내용은 `REPORT.pdf` 6절, 수치는 `results/pinn_servo_summary.txt`와 `results/tau_study_summary.txt`.
+
 ## 과제 항목 대응 (발표 자료의 5개 영역)
 
 | 영역 | 위치 |
 |---|---|
 | 문제 정의 | `REPORT.md` 1절 |
 | 코드 구조 | 위 표, `REPORT.md` 2절 |
-| 단위 테스트 | `tests/test_kinematics.py`, `tests/test_ik.py`, `tests/test_trajectories.py`, `tests/test_perception.py` |
+| 단위 테스트 | `tests/test_kinematics.py`, `tests/test_ik.py`, `tests/test_trajectories.py`, `tests/test_perception.py`, `tests/test_pinn_servo.py` |
 | 통합 테스트 | `tests/test_tracker.py`, `tests/test_camera_tracking.py` |
 | 시스템 테스트 | `tests/test_system.py`, `tests/test_grader_files.py`, `tests/test_web_engine.py`, `benchmark.py` |

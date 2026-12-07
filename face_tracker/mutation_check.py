@@ -40,7 +40,7 @@ MUTANTS = [
     ("task step clipped joint by joint instead of scaled", "tracker.py",
      "        step = step_task * scale", "        step = np.clip(step_task, -lim, lim)"),
     ("prediction horizon ignores the servo lag", "tracker.py",
-     "        return self.servo_tau + self.dt * ((1.0 - k) / k + self.lead)",
+     "        return tau + self.dt * ((1.0 - k) / k + self.lead)",
      "        return self.dt * ((1.0 - k) / k + self.lead)"),
     ("velocity estimate never updated", "tracker.py",
      "            st.face_vel = a * v + (1 - a) * st.face_vel", "            st.face_vel = st.face_vel"),
@@ -62,12 +62,23 @@ MUTANTS = [
      "        self.scanning = cfg.scan and since >= cfg.scan_after", "        self.scanning = False"),
     ("acceleration limit ignored", "tracker.py",
      "        if accel and self.cfg.max_accel is not None:", "        if False:"),
+    ("controller ignores its own servo model (tau_model)", "tracker.py",
+     "        tau = self.servo_tau if self.tau_model is None else self.tau_model", "        tau = self.servo_tau"),
+    ("servo reference solution without the ramp term", "pinn_servo.py",
+     "        q[k] = u[k] - tau * slope + (q[k - 1] - u[k - 1] + tau * slope) * a",
+     "        q[k] = u[k] + (q[k - 1] - u[k - 1]) * a"),
+    ("PINN residual with the wrong sign of the lag term", "pinn_servo.py",
+     "        l_pde = torch.mean(((tau * dq + qc - uc) / ANGLE_SCALE) ** 2)",
+     "        l_pde = torch.mean(((-tau * dq + qc - uc) / ANGLE_SCALE) ** 2)"),
 ]
 
+# the two tests that train a PINN take minutes; they only run for mutants of pinn_servo.py
+SLOW = "not pinn_recovers_tau and not pinn_with_sparse_data"
 
-def run_tests(folder):
+
+def run_tests(folder, slow=True):
     env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONDONTWRITEBYTECODE="1")
-    out = subprocess.run([sys.executable, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", "tests"],
+    out = subprocess.run([sys.executable, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", "tests"] + ([] if slow else ["-k", SLOW]),
                          cwd=folder, capture_output=True, text=True, env=env, encoding="utf-8", errors="replace")
     lines = [l for l in out.stdout.splitlines() if " passed" in l or " failed" in l]
     return out.returncode, (lines[-1].strip() if lines else out.stdout[-200:])
@@ -92,7 +103,7 @@ def main():
             if original.count(old) != 1:
                 sys.exit(f"mutant '{name}': expected text not found once in {fname}")
             open(path, "w", encoding="utf-8").write(original.replace(old, new))
-            code, line = run_tests(tmp)
+            code, line = run_tests(tmp, slow=fname == "pinn_servo.py")
             open(path, "w", encoding="utf-8").write(original)
             status = "caught  " if code != 0 else "SURVIVED"
             caught += code != 0

@@ -49,17 +49,17 @@ plot saved to figures/fail_lateral_fast_ik_lag100ms.png
 
 == camera_csv_real_success: python main.py track --csv data/face_example.csv --real --strategy predictive
 trajectory: csv, duration 12.0 s, max face speed 0.22 m/s
-strategy predictive, perception camera, rate 30 Hz, servo lag 80 ms, v_max 45 deg/s, camera 18 fps, latency 300 ms, detections in 51 % of periods, 2.48 ms per period
-acquired at 0.00 s, locked (< 3 deg) at 0.57 s, face lost 2.5 % of the time
-rms error 5.04 deg, max 24.6 deg, settled 2.12 deg, out of view 0.0 %, saturated 2.8 %, joint limit 0.0 %
+strategy predictive, perception camera, rate 30 Hz, servo lag 200 ms, v_max 45 deg/s, camera 18 fps, latency 300 ms, detections in 51 % of periods, 6.93 ms per period
+acquired at 0.00 s, locked (< 3 deg) at 0.80 s, face lost 2.5 % of the time
+rms error 5.47 deg, max 24.6 deg, settled 2.42 deg, out of view 0.0 %, saturated 4.7 %, joint limit 0.0 %
 result: SUCCESS  (one second after the face was first in view: out of view <= 1 % and rms error <= 3 deg)
 plot saved to figures/camera_csv_real_success.png
 
 == camera_line_slow_real_success: python main.py track --trajectory line --speed 0.3 --real --strategy predictive --animate figures/camera_line_slow_real_success.gif
 trajectory: line, duration 7.3 s, max face speed 0.30 m/s
-strategy predictive, perception camera, rate 30 Hz, servo lag 80 ms, v_max 45 deg/s, camera 18 fps, latency 300 ms, detections in 39 % of periods, 6.79 ms per period
-acquired at 1.47 s, locked (< 3 deg) at 2.40 s, face lost 24.4 % of the time
-rms error 24.35 deg, max 55.1 deg, settled 1.71 deg, out of view 0.0 %, saturated 17.6 %, joint limit 0.0 %
+strategy predictive, perception camera, rate 30 Hz, servo lag 200 ms, v_max 45 deg/s, camera 18 fps, latency 300 ms, detections in 39 % of periods, 6.46 ms per period
+acquired at 1.57 s, locked (< 3 deg) at 3.03 s, face lost 25.3 % of the time
+rms error 25.27 deg, max 55.1 deg, settled 2.73 deg, out of view 0.0 %, saturated 22.6 %, joint limit 0.0 %
 result: SUCCESS  (one second after the face was first in view: out of view <= 1 % and rms error <= 3 deg)
 plot saved to figures/camera_line_slow_real_success.png
 animation saved to figures/camera_line_slow_real_success.gif
@@ -105,3 +105,45 @@ rms error 45.97 deg, max 111.9 deg, settled 1.05 deg, out of view 0.0 %, saturat
 result: SUCCESS  (one second after the face was first in view: out of view <= 1 % and rms error <= 3 deg)
 plot saved to figures/camera_wander_latency100_success.png
 
+== tau_assumed_008_fail: python main.py track --trajectory lateral --speed 1.0 --strategy predictive --tau 0.2 --tau-model 0.08
+trajectory: lateral, duration 8.0 s, max face speed 1.00 m/s
+strategy predictive, perception oracle, rate 30 Hz, servo lag 200 ms, v_max 172 deg/s, 6.28 ms per period
+acquired at 0.00 s, locked (< 3 deg) at 0.77 s, face lost 0.0 % of the time
+rms error 7.48 deg, max 27.0 deg, settled 6.77 deg, out of view 0.0 %, saturated 0.0 %, joint limit 0.0 %
+result: FAIL  (one second after the face was first in view: out of view <= 1 % and rms error <= 3 deg)
+plot saved to figures/tau_assumed_008_fail.png
+
+== tau_identified_020_success: python main.py track --trajectory lateral --speed 1.0 --strategy predictive --tau 0.2
+trajectory: lateral, duration 8.0 s, max face speed 1.00 m/s
+strategy predictive, perception oracle, rate 30 Hz, servo lag 200 ms, v_max 172 deg/s, 6.34 ms per period
+acquired at 0.00 s, locked (< 3 deg) at 0.50 s, face lost 0.0 % of the time
+rms error 3.80 deg, max 27.0 deg, settled 1.36 deg, out of view 0.0 %, saturated 0.0 %, joint limit 0.0 %
+result: SUCCESS  (one second after the face was first in view: out of view <= 1 % and rms error <= 3 deg)
+plot saved to figures/tau_identified_020_success.png
+
+== pinn_servo_identification, pinn_servo_sparse: python pinn_experiments.py
+1. Synthetic check: command of session 014608, response simulated with a known tau + 0.1 deg noise
+   true tau [s]   PINN tau [s]   error [%]   reconstruction rms [deg]
+         0.10         0.0995        -0.5        0.029
+         0.20         0.2003        +0.2        0.020
+         0.30         0.2995        -0.2        0.019
+
+2. Real sessions (pan joint, most active 20 s window)
+   session   window [s]    samples   LS tau [s] (rms deg)   PINN tau [s]   PINN fit rms [deg]
+   014406     42- 62       236    0.245 (0.48)             0.244           0.35
+   014608     15- 35       347    0.195 (1.20)             0.187           0.83
+   014804     39- 59       377    0.175 (0.16)             0.176           0.12
+   PINN tau: mean 0.202 s, range 0.176-0.244 s   (assumed before: 0.08 s)
+
+3. Sparse data: only every 8th measured angle is given (about one sample per 0.5 s); rms error at the withheld samples
+   session   given / withheld   linear interp. [deg]   NN rms [deg]   PINN rms [deg]   PINN tau [s]
+   014406      30 /  206               0.69            11.58           0.47        0.212
+   014608      44 /  303               1.34             4.31           1.01        0.171
+   014804      48 /  329               0.13             2.64           0.13        0.178
+
+4. Cross-validation on whole sessions: servo ODE simulated from the logged commands; rms error against
+   the measured angle [deg].  'other sessions' = mean PINN tau of the two sessions not being tested
+   session   duration [s]   no model (q = u)   tau = 0.08 s (assumed)   tau from other sessions
+   014406           62             0.93                 0.63             0.36  (tau 0.181 s)
+   014608           52             3.03                 1.90             1.07  (tau 0.210 s)
+   014804           89             0.68                 0.42             0.22  (tau 0.216 s)

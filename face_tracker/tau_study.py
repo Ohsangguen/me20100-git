@@ -1,0 +1,78 @@
+"""Does the servo time constant identified by the PINN make the arm track better?
+
+The real servo has tau = 0.20 s (pinn_servo.py).  The predictive strategy aims
+tau + dt (1 - kappa) / kappa ahead, so it needs tau.  This script tracks the
+same random face trajectories with a world whose servos have tau = 0.20 s and
+a controller that believes
+    0.08 s   the value assumed before the identification
+    0.20 s   the value identified by the PINN
+and reports the pointing error.  Run: python tau_study.py [n]
+Writes results/tau_study_summary.txt.
+"""
+
+import math
+import os
+import sys
+from concurrent.futures import ProcessPoolExecutor
+
+import numpy as np
+
+TAU_REAL, TAU_ASSUMED = 0.20, 0.08
+CASES = {
+    "oracle, servo limits of the real arm": dict(perception="oracle", max_velocity=math.radians(45), max_accel=math.radians(250)),
+    "oracle, fast servos (3 rad/s)": dict(perception="oracle"),
+    "camera, real settings, latency 0.1 s": dict(perception="camera", latency=0.1, real=True),
+    "camera, real settings, latency 0.3 s": dict(perception="camera", latency=0.3, real=True),
+}
+
+
+def one(task):
+    case, tau_model, k, seed = task
+    import trajectories as traj
+    from ik import solve_pointing
+    from kinematics import Robot
+    from main import REAL
+    from simulate import run
+    from tracker import TrackerConfig
+    rng = np.random.default_rng(seed + k)
+    tr = traj.extend(traj.random_trajectory(rng), 10.0)
+    kw = dict(CASES[case])
+    if kw.pop("real", False):
+        kw = {**{key: v for key, v in REAL.items() if key != "latency"}, **kw}
+    cfg = TrackerConfig(strategy="predictive", dt=1 / 30, seed=seed + k, **{**kw, "servo_tau": TAU_REAL, "tau_model": tau_model})
+    robot = Robot()
+    q0 = solve_pointing(robot, robot.mid(), tr.position(0.0)).q                    # start with the face in view
+    res = run(tr, cfg, robot=robot, q0=q0)
+    m = res.metrics()
+    return case, tau_model, k, bool(res.success()), float(m["settled_error_deg"]), float(tr.max_speed())
+
+
+def main(n=100, seed=2026):
+    tasks = [(c, tm, k, seed) for c in CASES for tm in (TAU_ASSUMED, TAU_REAL) for k in range(n)]
+    with ProcessPoolExecutor() as ex:
+        rows = list(ex.map(one, tasks, chunksize=8))
+    lines = [f"Effect of the identified servo time constant on tracking ({n} random trajectories, seed {seed}, predictive strategy,",
+             f"30 Hz, true servo tau = {TAU_REAL:.2f} s, camera starts on the face).  settled rms = rms pointing error from 1 s after",
+             "the face is first in view, mean over trajectories.  'paired' = trajectories on which the identified tau is better.", "",
+             f"{'case':40s} {'controller tau':>15s} {'success':>8s} {'settled rms':>12s} {'median':>8s} {'slow faces (<= 0.5 m/s)':>26s}"]
+    for c in CASES:
+        err = {}
+        for tm in (TAU_ASSUMED, TAU_REAL):
+            r = [x for x in rows if x[0] == c and x[1] == tm]
+            e = np.array([x[4] for x in r]); ok = np.array([x[3] for x in r]); slow = np.array([x[5] <= 0.5 for x in r])
+            err[tm] = e
+            label = f"{tm:.2f} s ({'assumed' if tm == TAU_ASSUMED else 'PINN'})"
+            lines.append(f"{c:40s} {label:>15s} {100 * ok.mean():7.0f}% {np.nanmean(e):10.2f}° {np.nanmedian(e):7.2f}° "
+                         f"{100 * ok[slow].mean():12.0f}% ({np.nanmean(e[slow]):.2f}°, n={slow.sum()})")
+        d = err[TAU_ASSUMED] - err[TAU_REAL]
+        good = np.isfinite(d)
+        lines.append(f"{'':40s} paired: better on {int((d[good] > 0).sum())} of {int(good.sum())}, mean reduction {np.nanmean(d):+.2f}°")
+        lines.append("")
+    text = "\n".join(lines)
+    print(text)
+    here = os.path.dirname(os.path.abspath(__file__))
+    open(os.path.join(here, "results", "tau_study_summary.txt"), "w", encoding="utf-8").write(text + "\n")
+
+
+if __name__ == "__main__":
+    main(int(sys.argv[1]) if len(sys.argv) > 1 else 100)

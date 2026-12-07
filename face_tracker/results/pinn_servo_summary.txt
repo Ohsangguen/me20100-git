@@ -1,0 +1,25 @@
+1. Synthetic check: command of session 014608, response simulated with a known tau + 0.1 deg noise
+   true tau [s]   PINN tau [s]   error [%]   reconstruction rms [deg]
+         0.10         0.0995        -0.5        0.029
+         0.20         0.2003        +0.2        0.020
+         0.30         0.2995        -0.2        0.019
+
+2. Real sessions (pan joint, most active 20 s window)
+   session   window [s]    samples   LS tau [s] (rms deg)   PINN tau [s]   PINN fit rms [deg]
+   014406     42- 62       236    0.245 (0.48)             0.244           0.35
+   014608     15- 35       347    0.195 (1.20)             0.187           0.83
+   014804     39- 59       377    0.175 (0.16)             0.176           0.12
+   PINN tau: mean 0.202 s, range 0.176-0.244 s   (assumed before: 0.08 s)
+
+3. Sparse data: only every 8th measured angle is given (about one sample per 0.5 s); rms error at the withheld samples
+   session   given / withheld   linear interp. [deg]   NN rms [deg]   PINN rms [deg]   PINN tau [s]
+   014406      30 /  206               0.69            11.58           0.47        0.212
+   014608      44 /  303               1.34             4.31           1.01        0.171
+   014804      48 /  329               0.13             2.64           0.13        0.178
+
+4. Cross-validation on whole sessions: servo ODE simulated from the logged commands; rms error against
+   the measured angle [deg].  'other sessions' = mean PINN tau of the two sessions not being tested
+   session   duration [s]   no model (q = u)   tau = 0.08 s (assumed)   tau from other sessions
+   014406           62             0.93                 0.63             0.36  (tau 0.181 s)
+   014608           52             3.03                 1.90             1.07  (tau 0.210 s)
+   014804           89             0.68                 0.42             0.22  (tau 0.216 s)

@@ -2,3 +2,4 @@ numpy>=1.24
 matplotlib>=3.5   # plots and animations
 pillow>=9.0       # GIF animations
 pytest>=7.0       # automated tests
+torch>=2.0        # only for the PINN servo identification (pinn_servo.py); the simulator runs without it
