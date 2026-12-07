@@ -1,0 +1,12 @@
+real settings, predictive, trajectories <= 0.5 m/s (stand-still phase first, >= 10 s), camera pointed at the face at t = 0
+| variant | success | mean settled rms |
+|---|---|---|
+| 실측 그대로 (L 0.3 s) | 3/9 | 3.86° |
+| 서보 3 rad/s·가속도 무제한 | 4/9 | 3.10° |
+| τ = 0 | 3/9 | 3.24° |
+| 30 fps | 3/9 | 3.79° |
+| 픽셀 잡음·누락 없음 | 3/9 | 3.86° |
+| **L = 0.1 s** | **9/9** | **1.54°** |
+| **L = 0** | **9/9** | **0.79°** |
+| 2차(가속도) 추정 | 0/9 | 5.13° |
+| 속도 창 0.5 s | 3/9 | 4.08° |

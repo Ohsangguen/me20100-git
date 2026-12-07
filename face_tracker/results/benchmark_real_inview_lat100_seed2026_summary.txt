@@ -1,0 +1,11 @@
+Benchmark: n=100 trajectories per cell, seed=2026, perception=camera (real SO-101 settings: 45 deg/s, 250 deg/s^2, pixel noise 8 px, detection 90 %), trajectories held to >= 10 s, camera pointed at the face at t = 0
+  success = one second after the face is first in view: out of view <= 1 % and rms error <= 3.0 deg
+
+  strategy    tau [ms] rate [Hz] lat [ms]   fps  success  rms err  settled  max err out of view*  saturated  acquire  ms/period
+  predictive        80        30      100    18    39.0%    10.63    10.88    29.69        6.65%     21.04%     0.00       3.30
+
+  success by face speed (predictive, tau 80 ms, 30 Hz):
+    0.0-0.5 m/s:  93.3 % of 30 (settled rms 1.68 deg)
+    0.5-1.0 m/s:  18.2 % of 44 (settled rms 11.78 deg)
+    1.0-1.5 m/s:  11.5 % of 26 (settled rms 19.98 deg)
+  total wall time 32 s; results written to results/benchmark_real_inview_lat100_seed2026.csv

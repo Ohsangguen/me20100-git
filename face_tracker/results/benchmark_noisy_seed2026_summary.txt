@@ -1,0 +1,11 @@
+Benchmark: n=100 trajectories per cell, seed=2026, perception=oracle, noise=0.02 m, dropout=0.1
+  success = one second after the face is first in view: out of view <= 1 % and rms error <= 3.0 deg
+
+  strategy    tau [ms] rate [Hz] lat [ms]   fps  success  rms err  settled  max err out of view*  saturated  acquire  ms/period
+  predictive        50        30        0     0    58.0%     7.92     3.74    43.53        0.44%      6.49%     0.07       6.55
+
+  success by face speed (predictive, tau 50 ms, 30 Hz):
+    0.0-0.5 m/s:  63.3 % of 30 (settled rms 3.07 deg)
+    0.5-1.0 m/s:  61.4 % of 44 (settled rms 3.97 deg)
+    1.0-1.5 m/s:  46.2 % of 26 (settled rms 4.13 deg)
+  total wall time 17 s; results written to results/benchmark_noisy_seed2026.csv

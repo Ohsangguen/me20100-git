@@ -1,0 +1,22 @@
+Benchmark: n=100 trajectories per cell, seed=2026, perception=camera, trajectories held to >= 10 s
+  success = one second after the face is first in view: out of view <= 1 % and rms error <= 3.0 deg
+
+  strategy    tau [ms] rate [Hz] lat [ms]   fps  success  rms err  settled  max err out of view*  saturated  acquire  ms/period
+  ik                50        30        0    18    87.0%    30.24     6.05    69.29        5.01%      1.35%     2.23       1.90
+  ik                50        30      100    18    59.0%    31.65     8.82    72.63        6.28%      1.52%     2.23       1.79
+  ik                50        30      300    18    19.0%    33.54    12.98    74.85        8.42%      2.46%     2.23       1.73
+  ik                50        30      500    18     3.0%    36.92    19.58    78.75       15.98%      3.94%     2.23       1.81
+  jacobian          50        30        0    18    64.0%    30.63     7.19    69.71        4.91%      0.86%     2.23       2.43
+  jacobian          50        30      100    18    48.0%    31.56     8.83    71.88        5.64%      0.90%     2.23       2.44
+  jacobian          50        30      300    18    13.0%    33.62    13.27    74.82        7.58%      1.42%     2.23       2.25
+  jacobian          50        30      500    18     2.0%    36.39    18.94    77.66       13.24%      2.33%     2.23       2.09
+  predictive        50        30        0    18    83.0%    30.06     5.83    69.35        4.43%      1.03%     2.23       2.31
+  predictive        50        30      100    18    54.0%    31.39     8.28    72.72        5.14%      1.15%     2.23       2.34
+  predictive        50        30      300    18    18.0%    33.69    13.21    75.31        7.68%      1.73%     2.23       2.39
+  predictive        50        30      500    18     3.0%    36.41    18.97    77.86       13.69%      2.74%     2.23       2.09
+
+  success by face speed (ik, tau 50 ms, 30 Hz):
+    0.0-0.5 m/s: 100.0 % of 30 (settled rms 0.76 deg)
+    0.5-1.0 m/s:  88.6 % of 44 (settled rms 5.38 deg)
+    1.0-1.5 m/s:  69.2 % of 26 (settled rms 13.29 deg)
+  total wall time 250 s; results written to results/benchmark_camera_seed2026.csv

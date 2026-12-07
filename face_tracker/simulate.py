@@ -1,0 +1,147 @@
+"""Run the tracker on a face trajectory and measure how well the camera
+kept the face in the image.
+
+The simulation is the *world*: it owns the trajectory (which the controller
+never reads), the true joint angles and, in camera mode, the camera that
+turns the true state into delayed pixel detections.  The controller only
+sees what the chosen perception gives it.
+
+Metrics (all from the *actual* servo positions, not the commands):
+    rms_error_deg      root-mean-square pointing error (angle between the
+                       optical axis and the face direction)
+    max_error_deg      largest pointing error
+    acquire_time       first time the face is inside the image (0 when it
+                       starts in view); the evaluation window starts one
+                       settle time after it (a face that starts behind the
+                       robot first has to be found)
+    settled_error_deg  rms error inside the evaluation window
+    out_of_view        fraction of periods in which the face is outside the
+                       camera's field of view (settled_out_of_view: inside
+                       the evaluation window)
+    lock_time          first time the error is below 3 deg (nan: never)
+    saturated          fraction of periods with at least one joint at its
+                       speed limit
+    at_limit           fraction of periods with a joint on a range limit
+    detected           fraction of periods in which a detection arrived
+    compute_ms         mean computation time of one period
+"""
+
+from dataclasses import dataclass
+import math
+import time
+
+import numpy as np
+
+from kinematics import Robot
+from perception import CameraModel
+from tracker import Tracker, TrackerConfig
+
+LOCK_DEG = 3.0
+
+
+@dataclass
+class TrackResult:
+    times: np.ndarray
+    face: np.ndarray            # true face positions (N, 3)
+    q_cmd: np.ndarray           # (N, n)
+    q_act: np.ndarray           # (N, n)
+    error_deg: np.ndarray       # pointing error of the actual pose (N,)
+    yaw_deg: np.ndarray
+    pitch_deg: np.ndarray
+    in_view: np.ndarray         # bool (N,)
+    saturated: np.ndarray       # bool (N,)
+    at_limit: np.ndarray        # bool (N,)
+    measured: np.ndarray        # bool (N,): a measurement / detection arrived this period
+    compute_ms: np.ndarray
+    config: TrackerConfig
+    trajectory_kind: str
+    acquiring: np.ndarray = None  # bool (N,): global IK (oracle) or scanning (camera)
+    lost: np.ndarray = None       # bool (N,): the controller had no face estimate
+    face_est: np.ndarray = None   # controller's estimate (N, 3), nan when none
+
+    def metrics(self, settle_after=1.0):
+        t, e = self.times, self.error_deg
+        seen = np.flatnonzero(self.in_view)
+        acquire = float(t[seen[0]]) if seen.size else float("nan")
+        start = settle_after if not seen.size else max(settle_after, acquire + settle_after)
+        late = t >= start
+        locked = np.flatnonzero(e < LOCK_DEG)
+        est_err = np.linalg.norm(self.face_est - self.face, axis=1) if self.face_est is not None else None
+        return dict(
+            rms_error_deg=float(np.sqrt(np.mean(e ** 2))),
+            max_error_deg=float(e.max()),
+            acquire_time=acquire,
+            lock_time=float(t[locked[0]]) if locked.size else float("nan"),
+            settled_error_deg=float(np.sqrt(np.mean(e[late] ** 2))) if late.any() else float("nan"),
+            out_of_view=float(1.0 - self.in_view.mean()),
+            settled_out_of_view=float(1.0 - self.in_view[late].mean()) if late.any() else float("nan"),
+            saturated=float(self.saturated.mean()),
+            at_limit=float(self.at_limit.mean()),
+            detected=float(self.measured.mean()),
+            lost=float(self.lost.mean()) if self.lost is not None else 0.0,
+            estimate_error_m=float(np.nanmean(est_err)) if est_err is not None and np.isfinite(est_err).any() else float("nan"),
+            compute_ms=float(self.compute_ms.mean()),
+            sim_duration=float(t[-1]),
+            steps=int(len(t)),
+        )
+
+    def success(self, settle_after=1.0):
+        m = self.metrics(settle_after)
+        return bool(m["settled_out_of_view"] <= 0.01 and m["settled_error_deg"] <= 3.0)
+
+    def summary(self):
+        m = self.metrics()
+        return (f"{self.trajectory_kind:10s} {self.config.strategy:10s} {self.config.perception:7s} "
+                f"dt={self.config.dt * 1000:.0f} ms tau={self.config.servo_tau * 1000:.0f} ms | "
+                f"rms {m['rms_error_deg']:.2f} deg, max {m['max_error_deg']:.2f} deg, settled {m['settled_error_deg']:.2f} deg, "
+                f"out of view {100 * m['out_of_view']:.1f} %, saturated {100 * m['saturated']:.1f} %, "
+                f"limit {100 * m['at_limit']:.1f} %, {m['compute_ms']:.2f} ms/period")
+
+
+def run(trajectory, config=None, robot=None, q0=None):
+    robot = Robot() if robot is None else robot
+    config = TrackerConfig() if config is None else config
+    tracker = Tracker(robot, config, q0)
+    camera = None
+    if config.perception == "camera":
+        camera = CameraModel(robot, config.camera_fps, config.latency, config.pixel_noise, config.size_noise,
+                             config.detect_prob, config.face_width, seed=config.seed + 1)
+    times = np.arange(0.0, trajectory.duration + 1e-12, config.dt)
+    n = len(times)
+    face = np.zeros((n, 3))
+    q_cmd = np.zeros((n, robot.n))
+    q_act = np.zeros((n, robot.n))
+    err = np.zeros(n)
+    yaw = np.zeros(n)
+    pitch = np.zeros(n)
+    in_view = np.zeros(n, dtype=bool)
+    sat = np.zeros(n, dtype=bool)
+    lim = np.zeros(n, dtype=bool)
+    meas = np.zeros(n, dtype=bool)
+    acq = np.zeros(n, dtype=bool)
+    lost = np.zeros(n, dtype=bool)
+    est = np.full((n, 3), np.nan)
+    comp = np.zeros(n)
+    for k, t in enumerate(times):
+        face[k] = trajectory.position(t)
+        t0 = time.perf_counter()
+        if camera is not None:
+            camera.capture(t, tracker.state.q_act, face[k])      # the frame shows the state at the start of the period
+            out = tracker.step_camera(camera.deliver(t), t)
+        else:
+            out = tracker.step(face[k])
+        comp[k] = 1000.0 * (time.perf_counter() - t0)
+        q_cmd[k], q_act[k] = out["q_cmd"], out["q_act"]
+        err[k] = math.degrees(robot.pointing_error(q_act[k], face[k]))
+        y, p = robot.view_angles(q_act[k], face[k])
+        yaw[k], pitch[k] = math.degrees(y), math.degrees(p)
+        in_view[k] = robot.in_view(q_act[k], face[k])
+        sat[k] = out["saturated"].any()
+        lim[k] = out["at_limit"].any()
+        meas[k] = out["measured"]
+        acq[k] = out["acquiring"]
+        lost[k] = out["lost"]
+        if out["face_est"] is not None:
+            est[k] = out["face_est"]
+    return TrackResult(times, face, q_cmd, q_act, err, yaw, pitch, in_view, sat, lim, meas, comp,
+                       config, trajectory.kind, acq, lost, est)

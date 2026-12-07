@@ -1,0 +1,109 @@
+"""Mutation check of the test suite: plant one realistic bug at a time in a
+temporary copy of the code and confirm that the tests fail.
+    python mutation_check.py      # writes results/mutation_check.txt
+"""
+
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+MUTANTS = [
+    ("rpy order x-y-z instead of z-y-x", "kinematics.py", "    return rz @ ry @ rx", "    return rx @ ry @ rz"),
+    ("Rodrigues sign of the sine term", "kinematics.py",
+     "    return np.eye(3) + math.sin(angle) * kx + (1.0 - math.cos(angle)) * (kx @ kx)",
+     "    return np.eye(3) - math.sin(angle) * kx + (1.0 - math.cos(angle)) * (kx @ kx)"),
+    ("joint rotation applied before its origin", "kinematics.py",
+     "            T = T @ self.origins[i] @ transform(axis_angle_to_matrix(self.axes[i], q[i]), [0, 0, 0])",
+     "            T = T @ transform(axis_angle_to_matrix(self.axes[i], q[i]), [0, 0, 0]) @ self.origins[i]"),
+    ("Jacobian linear part without the lever arm", "kinematics.py",
+     "            J[:3, i] = np.cross(zs[i], p_cam - os_[i])", "            J[:3, i] = np.cross(zs[i], p_cam)"),
+    ("task Jacobian missing the rotation term", "kinematics.py",
+     "            df = -R.T @ (np.cross(zs[i], r) + J[:3, i])", "            df = -R.T @ J[:3, i]"),
+    ("yaw and pitch swapped", "kinematics.py",
+     "        return math.atan2(X, Z), math.atan2(Y, Z)", "        return math.atan2(Y, Z), math.atan2(X, Z)"),
+    ("field of view check uses the full angle", "kinematics.py",
+     "        return Z > 0 and abs(yaw) <= 0.5 * self.hfov and abs(pitch) <= 0.5 * self.vfov",
+     "        return Z > 0 and abs(yaw) <= self.hfov and abs(pitch) <= self.vfov"),
+    ("joint limits not enforced by the IK step", "ik.py",
+     "    return robot.clamp(q + dq), e", "    return q + dq, e"),
+    ("no damping near singularities", "ik.py",
+     "        lam = max(lam, sigma_min * (1.0 - s[-1] / sigma_min))", "        lam = lam"),
+    ("servo lag ignored", "tracker.py",
+     "            alpha = 1.0 - np.exp(-cfg.dt / cfg.servo_tau)", "            alpha = 1.0"),
+    ("speed limit doubled", "tracker.py",
+     "        step = np.clip(q_to - q_from, -self.vmax * dt, self.vmax * dt)",
+     "        step = np.clip(q_to - q_from, -2 * self.vmax * dt, 2 * self.vmax * dt)"),
+    ("task step clipped joint by joint instead of scaled", "tracker.py",
+     "        step = step_task * scale", "        step = np.clip(step_task, -lim, lim)"),
+    ("prediction horizon ignores the servo lag", "tracker.py",
+     "        return self.servo_tau + self.dt * ((1.0 - k) / k + self.lead)",
+     "        return self.dt * ((1.0 - k) / k + self.lead)"),
+    ("velocity estimate never updated", "tracker.py",
+     "            st.face_vel = a * v + (1 - a) * st.face_vel", "            st.face_vel = st.face_vel"),
+    ("line trajectory ignores the pause", "trajectories.py",
+     "        s = min(max((t - pause) / t_move, 0.0), 1.0) if t_move > 0 else 1.0",
+     "        s = min(max(t / t_move, 0.0), 1.0) if t_move > 0 else 1.0"),
+    ("pointing error measured on the command instead of the servo", "simulate.py",
+     "        err[k] = math.degrees(robot.pointing_error(q_act[k], face[k]))",
+     "        err[k] = math.degrees(robot.pointing_error(q_cmd[k], face[k]))"),
+    ("camera latency ignored (detections delivered at once)", "perception.py",
+     "        due = [d for d in self.pending if d.t_capture + self.latency <= t + 1e-9]",
+     "        due = list(self.pending)"),
+    ("estimator uses the current pose instead of the capture pose", "perception.py",
+     "        q = self.pose_at(det.t_capture)", "        q = self.poses[-1][1]"),
+    ("estimator does not extrapolate over the detection age", "perception.py",
+     "            return p_last + self.velocity * age * fade + 0.5 * acc * min(age, 0.5), v_now + acc, age",
+     "            return p_last, v_now + acc, age"),
+    ("lost face never triggers the scan", "tracker.py",
+     "        self.scanning = cfg.scan and since >= cfg.scan_after", "        self.scanning = False"),
+    ("acceleration limit ignored", "tracker.py",
+     "        if accel and self.cfg.max_accel is not None:", "        if False:"),
+]
+
+
+def run_tests(folder):
+    env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONDONTWRITEBYTECODE="1")
+    out = subprocess.run([sys.executable, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", "tests"],
+                         cwd=folder, capture_output=True, text=True, env=env, encoding="utf-8", errors="replace")
+    lines = [l for l in out.stdout.splitlines() if " passed" in l or " failed" in l]
+    return out.returncode, (lines[-1].strip() if lines else out.stdout[-200:])
+
+
+def main():
+    report = []
+    with tempfile.TemporaryDirectory() as tmp:
+        for f in os.listdir(HERE):
+            if f.endswith(".py"):
+                shutil.copy(os.path.join(HERE, f), tmp)
+        shutil.copytree(os.path.join(HERE, "tests"), os.path.join(tmp, "tests"))
+        shutil.copytree(os.path.join(HERE, "data"), os.path.join(tmp, "data"))
+        shutil.copytree(os.path.join(HERE, "web"), os.path.join(tmp, "web"))
+        code, line = run_tests(tmp)
+        if code != 0:
+            sys.exit("the unmodified code does not pass its tests: " + line)
+        caught = 0
+        for name, fname, old, new in MUTANTS:
+            path = os.path.join(tmp, fname)
+            original = open(path, encoding="utf-8").read()
+            if original.count(old) != 1:
+                sys.exit(f"mutant '{name}': expected text not found once in {fname}")
+            open(path, "w", encoding="utf-8").write(original.replace(old, new))
+            code, line = run_tests(tmp)
+            open(path, "w", encoding="utf-8").write(original)
+            status = "caught  " if code != 0 else "SURVIVED"
+            caught += code != 0
+            report.append(f"{status} {name:55s} {line}")
+            print(report[-1], flush=True)
+    summary = f"{caught} of {len(MUTANTS)} mutants caught by the test suite"
+    print(summary)
+    os.makedirs(os.path.join(HERE, "results"), exist_ok=True)
+    with open(os.path.join(HERE, "results", "mutation_check.txt"), "w", encoding="utf-8") as f:
+        f.write("\n".join(report + [summary]) + "\n")
+
+
+if __name__ == "__main__":
+    main()

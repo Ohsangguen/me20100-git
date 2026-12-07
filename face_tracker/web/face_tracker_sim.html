@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SO-101 Face Tracking Simulator</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root {
+  --bg: #f3f4f1; --fg: #1d2420; --muted: #5e6a63; --panel: #ffffff; --line: #d6dbd6;
+  --accent: #1f6f8b; --good: #1f8a4c; --bad: #c0392b; --warn: #c77d12;
+  --floor: #e6e9e4; --grid: #cfd5cf; --arm: #2b3a44; --phone: #1b1f24; --img: #0f1317;
+  --j0: #1f77b4; --j1: #ff7f0e; --j2: #2ca02c; --j3: #d62728; --j4: #9467bd;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", Consolas, "Courier New", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #15191a; --fg: #e4e8e5; --muted: #9aa69f; --panel: #1f2527; --line: #343c3e;
+    --accent: #5fb3d0; --good: #4cc27a; --bad: #e06b5d; --warn: #e0a24a;
+    --floor: #232a2c; --grid: #35403f; --arm: #c9d3d8; --phone: #0b0d10; --img: #06080a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #15191a; --fg: #e4e8e5; --muted: #9aa69f; --panel: #1f2527; --line: #343c3e;
+  --accent: #5fb3d0; --good: #4cc27a; --bad: #e06b5d; --warn: #e0a24a;
+  --floor: #232a2c; --grid: #35403f; --arm: #c9d3d8; --phone: #0b0d10; --img: #06080a;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); margin: 0; padding: 16px; }
+.wrap { max-width: 1320px; margin: 0 auto; display: grid; gap: 14px; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; }
+h1 { font-size: 1.3rem; margin: 0; font-weight: 600; }
+header p { margin: 0; color: var(--muted); font-size: 0.88rem; flex-basis: 100%; }
+header .author { margin-left: auto; font-family: var(--font-mono); font-size: 0.95rem; font-weight: 500; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 10px; min-width: 0; }
+.ptitle { font-size: 0.8rem; color: var(--muted); margin-bottom: 6px; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+canvas { width: 100%; display: block; border-radius: 4px; touch-action: none; }
+.top { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 14px; }
+#c3d { aspect-ratio: 16 / 11; cursor: grab; background: var(--floor); }
+#ccam { aspect-ratio: 16 / 9; background: var(--img); }
+.side { display: grid; gap: 14px; align-content: start; }
+.status { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; font-family: var(--font-mono); font-size: 0.82rem; }
+.status .k { color: var(--muted); }
+.status .v { text-align: right; font-variant-numeric: tabular-nums; }
+.status .wide { grid-column: 1 / -1; }
+.pill { display: inline-block; padding: 2px 10px; border-radius: 999px; font-weight: 600; font-family: var(--font-body); font-size: 0.78rem; }
+.pill.good { background: color-mix(in srgb, var(--good) 18%, transparent); color: var(--good); }
+.pill.bad { background: color-mix(in srgb, var(--bad) 18%, transparent); color: var(--bad); }
+.pill.warn { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
+.pill.idle { background: color-mix(in srgb, var(--muted) 18%, transparent); color: var(--muted); }
+.plots { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.8fr); gap: 14px; }
+.plots canvas { aspect-ratio: 16 / 9; }
+.bars { display: grid; gap: 7px; font-family: var(--font-mono); font-size: 0.76rem; }
+.bar { display: grid; grid-template-columns: 7.2em 1fr 5.5em; align-items: center; gap: 8px; }
+.bar .track { position: relative; height: 12px; background: color-mix(in srgb, var(--line) 60%, transparent); border-radius: 3px; }
+.bar .track .act { position: absolute; top: 1px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; }
+.bar .track .cmd { position: absolute; top: -2px; width: 2px; height: 16px; margin-left: -1px; background: var(--fg); opacity: 0.7; }
+.bar .track .zero { position: absolute; top: 0; width: 1px; height: 12px; background: var(--muted); opacity: 0.5; }
+.bar.sat .track { outline: 2px solid var(--warn); }
+.bar.lim .track { outline: 2px solid var(--bad); }
+.bar .val { text-align: right; font-variant-numeric: tabular-nums; }
+.controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+fieldset { border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px 10px; margin: 0; background: var(--panel); min-width: 0; }
+legend { font-size: 0.8rem; color: var(--muted); padding: 0 6px; }
+.row { display: grid; grid-template-columns: 7.5em 1fr 4.2em; align-items: center; gap: 8px; font-size: 0.82rem; margin: 5px 0; }
+.row .out { font-family: var(--font-mono); font-size: 0.78rem; text-align: right; font-variant-numeric: tabular-nums; }
+input[type=range] { width: 100%; margin: 0; accent-color: var(--accent); }
+select, input[type=number] { font: inherit; font-size: 0.82rem; background: var(--panel); color: var(--fg); border: 1px solid var(--line); border-radius: 4px; padding: 3px 6px; width: 100%; }
+.radios { display: flex; gap: 10px; flex-wrap: wrap; font-size: 0.82rem; }
+.radios label, .checks label { display: inline-flex; align-items: center; gap: 4px; }
+.checks { display: flex; gap: 10px; flex-wrap: wrap; font-size: 0.8rem; margin-top: 6px; }
+.btns { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+button { font: inherit; font-size: 0.82rem; padding: 5px 11px; border-radius: 5px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); cursor: pointer; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button:hover { filter: brightness(0.95); }
+#cpad { aspect-ratio: 1 / 1; max-width: 220px; background: var(--floor); cursor: crosshair; margin-top: 6px; }
+.hint { font-size: 0.76rem; color: var(--muted); margin: 4px 0 0; }
+pre.log { font-family: var(--font-mono); font-size: 0.78rem; margin: 0; white-space: pre-wrap; line-height: 1.45; }
+.legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 0.74rem; color: var(--muted); margin-top: 6px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
+@media (max-width: 900px) { .top, .plots { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>SO-101 얼굴 추적 카메라 시뮬레이터</h1>
+    <div class="author">Sanggeun Oh · 20220416</div>
+    <p>ME20100 Final Project — Python 엔진(<code>kinematics.py</code>, <code>ik.py</code>, <code>perception.py</code>, <code>tracker.py</code>, <code>trajectories.py</code>)을 그대로 옮긴 <code>engine.js</code>로 매 제어 주기를 계산해 보여준다. 궤적은 "세계"만 알고, 제어기는 <b>camera</b> 모드에서 지연된 픽셀 검출만 받는다. 3D 뷰는 드래그로 회전, 휠로 확대. Space = 재생/정지.</p>
+  </header>
+
+  <section class="top">
+    <div class="panel">
+      <div class="ptitle"><span>3D 뷰 — 베이스 프레임 (x 앞, y 왼쪽, z 위)</span><span id="viewinfo"></span></div>
+      <canvas id="c3d"></canvas>
+      <div class="legend">
+        <span><i style="background:var(--arm)"></i>팔 링크 · 관절색 = 그래프 색</span>
+        <span><i style="background:var(--accent)"></i>카메라 시야(FOV)와 광축</span>
+        <span><i style="background:var(--good)"></i>얼굴(화면 안)</span>
+        <span><i style="background:var(--bad)"></i>얼굴(화면 밖)</span>
+        <span><i style="background:var(--warn)"></i>제어기의 추정 얼굴(빈 원) · 예측 목표점(점선) · 측정 ×</span>
+      </div>
+    </div>
+    <div class="side">
+      <div class="panel">
+        <div class="ptitle"><span>카메라 화면 (1920×1080, 70°×55°) — 원 = 3° 목표</span><span id="caminfo"></span></div>
+        <canvas id="ccam"></canvas>
+      </div>
+      <div class="panel status" id="status"></div>
+    </div>
+  </section>
+
+  <section class="plots">
+    <div class="panel"><div class="ptitle"><span>조준 오차 [deg] — 빨강 점선 3°, 회색 1 s 획득 구간, 붉은 띠 = 화면 이탈</span></div><canvas id="cerr"></canvas></div>
+    <div class="panel"><div class="ptitle"><span>관절 각도 [deg] — 실선 실제(서보), 점선 명령</span></div><canvas id="cjoint"></canvas></div>
+    <div class="panel"><div class="ptitle"><span>관절 범위 — ● 실제, | 명령, 주황 테두리 = 속도 포화, 빨강 = 범위 한계</span></div><div class="bars" id="bars"></div></div>
+  </section>
+
+  <section class="controls">
+    <fieldset>
+      <legend>얼굴 궤적</legend>
+      <div class="row"><label>종류</label>
+        <select id="kind">
+          <option value="lateral">lateral (좌우 왕복)</option>
+          <option value="line">line (직선 보행)</option>
+          <option value="stop_go">stop_go (가다 서다)</option>
+          <option value="circle">circle (원호)</option>
+          <option value="waypoints">waypoints (랜덤 경유점, 3차원)</option>
+          <option value="approach">approach (다가왔다 멀어짐)</option>
+          <option value="bob">bob (앉았다 일어섬, 상하)</option>
+          <option value="wander">wander (3차원 자유 이동)</option>
+          <option value="diagonal">diagonal (대각선: 다가오며 올라감)</option>
+          <option value="random">random (벤치마크 종류)</option>
+          <option value="static">static (정지)</option>
+          <option value="manual">manual (마우스로 직접)</option>
+          <option value="csv">csv (채점자 파일)</option>
+        </select><span></span></div>
+      <div class="row" id="csvrow" style="display:none"><label>CSV 파일</label><input type="file" id="csvfile" accept=".csv,text/csv"><span class="out" id="csvinfo"></span></div>
+      <div class="row"><label>속도 [m/s]</label><input type="range" id="speed" min="0.3" max="1.5" step="0.05" value="0.8"><span class="out" id="speed_o"></span></div>
+      <div class="row"><label>길이 [s]</label><input type="range" id="duration" min="2" max="20" step="0.5" value="8"><span class="out" id="duration_o"></span></div>
+      <div class="row"><label>시드</label><input type="number" id="seed" value="0" min="0" step="1"><span></span></div>
+      <div class="row"><label>초기 자세</label>
+        <select id="q0">
+          <option value="mid">관절 범위 중앙 (기본)</option>
+          <option value="zero">영 자세 q = 0</option>
+          <option value="away">반대쪽을 보는 자세 (pan −107°)</option>
+        </select><span></span></div>
+      <div id="manualbox" style="display:none">
+        <canvas id="cpad"></canvas>
+        <div class="row"><label>얼굴 높이 [m]</label><input type="range" id="zman" min="0.1" max="0.9" step="0.01" value="0.5"><span class="out" id="zman_o"></span></div>
+        <p class="hint">위 평면(x 위쪽 = 로봇 앞, y 왼쪽)에서 드래그하면 얼굴이 따라간다. 속도는 끌기 속도.</p>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>제어기</legend>
+      <div class="radios" style="margin:4px 0 8px">
+        <label><input type="radio" name="strategy" value="ik"> ik</label>
+        <label><input type="radio" name="strategy" value="jacobian"> jacobian</label>
+        <label><input type="radio" name="strategy" value="predictive" checked> predictive</label>
+      </div>
+      <div class="row"><label>제어 주기</label>
+        <select id="rate"><option value="15">15 Hz (Δt 66.7 ms)</option><option value="30" selected>30 Hz (Δt 33.3 ms)</option><option value="60">60 Hz (Δt 16.7 ms)</option></select><span></span></div>
+      <div class="row"><label>서보 지연 τ</label><input type="range" id="tau" min="0" max="200" step="5" value="50"><span class="out" id="tau_o"></span></div>
+      <div class="row"><label>v_max [rad/s]</label><input type="range" id="vmax" min="0.5" max="6" step="0.25" value="3"><span class="out" id="vmax_o"></span></div>
+      <div class="row"><label>κ (주기당 제거율)</label><input type="range" id="kappa" min="0.1" max="1" step="0.05" value="0.5"><span class="out" id="kappa_o"></span></div>
+      <div class="row"><label>lead [주기]</label><input type="range" id="lead" min="0" max="3" step="0.25" value="0"><span class="out" id="lead_o"></span></div>
+      <div class="checks">
+        <label><input type="checkbox" id="klevel" checked> 화면 수평 유지 (k_level = 2)</label>
+        <label><input type="checkbox" id="knull" checked> 기준 자세 복귀 (k_null = 0.5)</label>
+      </div>
+      <p class="hint">K = κ/Δt, 예측 지평 h = τ + Δt(1 − κ)/κ + lead·Δt → <span id="horizon"></span></p>
+    </fieldset>
+
+    <fieldset>
+      <legend>인지 (제어기가 아는 것)</legend>
+      <div class="radios" style="margin:4px 0 8px">
+        <label><input type="radio" name="perception" value="oracle"> oracle (3D 위치를 매 주기 받음)</label>
+        <label><input type="radio" name="perception" value="camera" checked> camera (지연된 픽셀 검출만)</label>
+      </div>
+      <div id="cambox">
+        <div class="row"><label>카메라 fps</label><input type="range" id="fps" min="5" max="60" step="1" value="18"><span class="out" id="fps_o"></span></div>
+        <div class="row"><label>검출 지연 L</label><input type="range" id="latency" min="0" max="800" step="25" value="300"><span class="out" id="latency_o"></span></div>
+        <div class="row"><label>픽셀 잡음 [px]</label><input type="range" id="pxnoise" min="0" max="30" step="1" value="0"><span class="out" id="pxnoise_o"></span></div>
+        <div class="row"><label>검출 확률</label><input type="range" id="detprob" min="0.3" max="1" step="0.05" value="1"><span class="out" id="detprob_o"></span></div>
+        <div class="row"><label>코스팅 [s]</label><input type="range" id="coast" min="0" max="3" step="0.1" value="1.2"><span class="out" id="coast_o"></span></div>
+        <div class="checks">
+          <label><input type="checkbox" id="compensate" checked> 지연 외삽 보상</label>
+          <label><input type="checkbox" id="order2"> 2차(가속도) 추정</label>
+          <label><input type="checkbox" id="scan" checked> 분실 시 스캔</label>
+        </div>
+        <div class="row" style="margin-top:6px"><label>화각 오차 ×</label><input type="range" id="fovscale" min="0.7" max="1.3" step="0.05" value="1"><span class="out" id="fovscale_o"></span></div>
+        <div class="row"><label>장착 기울기 [°]</label><input type="range" id="mounterr" min="-10" max="10" step="1" value="0"><span class="out" id="mounterr_o"></span></div>
+        <div class="row"><label>지연 오추정 [ms]</label><input type="range" id="laterr" min="-300" max="500" step="25" value="0"><span class="out" id="laterr_o"></span></div>
+      </div>
+      <div id="oraclebox" style="display:none">
+        <div class="row"><label>잡음 σ [cm]</label><input type="range" id="noise" min="0" max="6" step="0.5" value="0"><span class="out" id="noise_o"></span></div>
+        <div class="row"><label>검출 누락 [%]</label><input type="range" id="dropout" min="0" max="40" step="5" value="0"><span class="out" id="dropout_o"></span></div>
+        <div class="row"><label>위치 필터 α</label><input type="range" id="pfilter" min="0.2" max="1" step="0.05" value="1"><span class="out" id="pfilter_o"></span></div>
+        <div class="row"><label>속도 필터 α_v</label><input type="range" id="vfilter" min="0.1" max="1" step="0.05" value="0.5"><span class="out" id="vfilter_o"></span></div>
+      </div>
+      <div class="row" style="margin-top:6px"><label>가속도 한계</label><input type="range" id="accel" min="0" max="20" step="0.5" value="0"><span class="out" id="accel_o"></span></div>
+      <p class="hint">실물 SO-101 + 아이폰 실측(2026-11-03): 18 fps, 지연 0.30 s, 45°/s, 250°/s², 검출 ~90 %. 잡음·누락은 이 페이지의 난수를 쓰므로 Python과 통계적으로만 같고, 결정적 설정은 숫자까지 같다(<code>tests/test_web_engine.py</code>).</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>시뮬레이션</legend>
+      <div class="btns">
+        <button class="primary" id="play">▶ 재생</button>
+        <button id="stepb">한 주기</button>
+        <button id="reset">초기화</button>
+        <button id="runall">끝까지 즉시 계산</button>
+      </div>
+      <div class="row"><label>재생 배속</label>
+        <select id="tscale"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1× (실시간)</option><option value="2">2×</option><option value="4">4×</option></select><span></span></div>
+      <div class="checks">
+        <label><input type="checkbox" id="showfov" checked> 시야 피라미드</label>
+        <label><input type="checkbox" id="showpath" checked> 궤적 경로</label>
+        <label><input type="checkbox" id="showtrail" checked> 얼굴 자취</label>
+        <label><input type="checkbox" id="showaxes" checked> 관절 축</label>
+      </div>
+      <div class="btns" style="margin-top:8px">
+        <button id="viewreset">시점 초기화</button>
+        <button id="viewtop">위에서</button>
+        <button id="viewside">옆에서</button>
+        <button id="exportrun">실행 기록 CSV</button>
+        <button id="exportface">얼굴 궤적 CSV</button>
+      </div>
+      <p class="hint">얼굴 궤적 CSV는 <code>python main.py track --csv 파일</code>로 Python에서 재생할 수 있다.</p>
+      <div class="btns" style="margin-top:8px">
+        <button id="ex1">예시: 성공 (lateral · predictive)</button>
+        <button id="ex2">예시: 실패 (lateral · jacobian · τ 100 ms)</button>
+        <button id="ex3">예시: 빠른 직선 1.5 m/s · ik · 15 Hz</button>
+        <button id="ex4">예시: 실측 설정 (real) · 느린 보행 0.3 m/s</button>
+        <button id="ex5">예시: 지연 0.3 s, 보상 없음 → 진동</button>
+        <button id="ex6">예시: 왼쪽 60°에 선 사람 → 스캔으로 발견</button>
+        <button id="ex7">예시: 3차원 자유 이동 (wander) · 실측 설정</button>
+        <button id="ex8">예시: 다가왔다 멀어짐 (approach) · camera</button>
+      </div>
+    </fieldset>
+  </section>
+
+  <section class="panel">
+    <div class="ptitle"><span>판정 (Python <code>main.py track</code> 출력과 같은 형식, 성공 = 얼굴이 처음 화면에 들어온 뒤 1 s부터 화면 이탈 ≤ 1 % 그리고 rms 오차 ≤ 3°)</span></div>
+    <pre class="log" id="log"></pre>
+  </section>
+</div>
+
+<script src="engine.js"></script>
+<script>
+window.addEventListener("error", (e) => { const l = document.getElementById("log"); if (l) l.textContent = "JavaScript error: " + e.message + " (" + e.lineno + ")"; });
+(function () {
+"use strict";
+const FT = window.FaceTracker;
+const V = FT.vec;
+const robot = new FT.Robot();
+const DEG = 180 / Math.PI;
+const JOINT_COLORS = ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd"];
+const $ = (id) => document.getElementById(id);
+const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+// ---------------------------------------------------------------- controls
+const sliders = [["speed", (v) => v.toFixed(2)], ["duration", (v) => v.toFixed(1) + " s"], ["tau", (v) => v + " ms"],
+  ["vmax", (v) => v.toFixed(2)], ["kappa", (v) => v.toFixed(2)], ["lead", (v) => v.toFixed(2)],
+  ["noise", (v) => v.toFixed(1) + " cm"], ["dropout", (v) => v + " %"], ["pfilter", (v) => v.toFixed(2)],
+  ["vfilter", (v) => v.toFixed(2)], ["zman", (v) => v.toFixed(2)],
+  ["fps", (v) => v + " fps"], ["latency", (v) => v + " ms"], ["pxnoise", (v) => v + " px"], ["detprob", (v) => (100 * v).toFixed(0) + " %"],
+  ["coast", (v) => v.toFixed(1) + " s"], ["fovscale", (v) => v.toFixed(2)], ["mounterr", (v) => v + "°"], ["laterr", (v) => v + " ms"],
+  ["accel", (v) => (v > 0 ? v.toFixed(1) + " rad/s²" : "off")]];
+const num = (id) => parseFloat($(id).value);
+const strategy = () => document.querySelector("input[name=strategy]:checked").value;
+const perception = () => document.querySelector("input[name=perception]:checked").value;
+
+function readConfig() {
+  return FT.makeConfig({
+    strategy: strategy(), dt: 1 / num("rate"), servoTau: num("tau") / 1000, maxVelocity: num("vmax"),
+    kappa: num("kappa"), lead: num("lead"), kLevel: $("klevel").checked ? 2.0 : 0.0,
+    kNull: $("knull").checked ? 0.5 : 0.0, noiseStd: num("noise") / 100, dropout: num("dropout") / 100,
+    positionFilter: num("pfilter"), velocityFilter: num("vfilter"), seed: parseInt($("seed").value, 10) || 0,
+    maxAccel: num("accel") > 0 ? num("accel") : null,
+    perception: perception(), cameraFps: num("fps"), latency: num("latency") / 1000, pixelNoise: num("pxnoise"),
+    sizeNoise: num("pxnoise") > 0 ? 0.03 : 0, detectProb: num("detprob"), coast: num("coast"),
+    compensateLatency: $("compensate").checked, estimatorOrder: $("order2").checked ? 2 : 1, scan: $("scan").checked,
+    fovScale: num("fovscale"), mountErrorDeg: num("mounterr"), latencyError: num("laterr") / 1000,
+  });
+}
+
+function readQ0() {
+  const k = $("q0").value;
+  if (k === "zero") return [0, 0, 0, 0, 0];
+  if (k === "away") return [robot.lower[0] + 0.05, 0, 0, 0, 0];
+  return robot.mid();
+}
+
+const manual = { pos: [0.9, 0.0, 0.5] };
+let csvTrajectory = null;
+function readTrajectory() {
+  const kind = $("kind").value;
+  if (kind === "csv") {
+    if (!csvTrajectory) { $("csvinfo").textContent = "파일 없음"; return FT.trajectories.static([1.0, 0.0, 0.5], 2.0); }
+    return csvTrajectory;
+  }
+  if (kind === "manual") {
+    const tr = { kind: "manual", duration: Infinity, position: () => manual.pos.slice(), params: {} };
+    tr.maxSpeed = () => NaN;
+    return tr;
+  }
+  return FT.trajectories.preset(kind, num("speed"), num("duration"), parseInt($("seed").value, 10) || 0);
+}
+
+// ---------------------------------------------------------------- simulation state
+const sim = { traj: null, cfg: null, tracker: null, camera: null, rec: null, k: 0, running: false, done: false,
+  extra: [], acc: 0, lastFrame: null, pathPts: [] };
+
+function reset() {
+  sim.cfg = readConfig();
+  sim.traj = readTrajectory();
+  sim.tracker = new FT.Tracker(robot, sim.cfg, readQ0());
+  sim.camera = sim.cfg.perception === "camera" ? new FT.CameraModel(robot, { fps: sim.cfg.cameraFps, latency: sim.cfg.latency,
+    pixelNoise: sim.cfg.pixelNoise, sizeNoise: sim.cfg.sizeNoise, detectProb: sim.cfg.detectProb, seed: sim.cfg.seed + 1 }) : null;
+  sim.rec = FT.newRecord(sim.cfg, sim.traj.kind);
+  sim.extra = [];
+  sim.k = 0; sim.done = false; sim.acc = 0;
+  sim.pathPts = [];
+  if (isFinite(sim.traj.duration)) {
+    for (let t = 0; t <= sim.traj.duration + 1e-9; t += 0.04) sim.pathPts.push(sim.traj.position(Math.min(t, sim.traj.duration)));
+  }
+  $("manualbox").style.display = $("kind").value === "manual" ? "block" : "none";
+  $("csvrow").style.display = $("kind").value === "csv" ? "grid" : "none";
+  $("cambox").style.display = sim.cfg.perception === "camera" ? "block" : "none";
+  $("oraclebox").style.display = sim.cfg.perception === "camera" ? "none" : "block";
+  $("horizon").textContent = (1000 * FT.predictionHorizon(sim.cfg)).toFixed(0) + " ms";
+  drawAll();
+}
+
+function stepOnce() {
+  if (sim.done) return;
+  const t = sim.k * sim.cfg.dt;
+  const face = sim.traj.position(t);
+  const t0 = performance.now();
+  const out = FT.stepWorld(sim.tracker, sim.camera, t, face);
+  sim.rec.computeMs.push(performance.now() - t0);
+  sim.rec.times.push(t);
+  FT.record(sim.rec, robot, face, out);
+  sim.extra.push({ meas: out.measurement, est: out.faceEst, target: out.target, vel: out.faceVel, det: out.detection,
+    age: out.age, lost: out.lost });
+  sim.k += 1;
+  if (isFinite(sim.traj.duration) && sim.k * sim.cfg.dt > sim.traj.duration + 1e-12) { sim.done = true; sim.running = false; }
+}
+
+function runAll() {
+  if (!isFinite(sim.traj.duration)) return;
+  sim.running = false;
+  while (!sim.done) stepOnce();
+  drawAll();
+}
+
+function frame(ts) {
+  if (sim.lastFrame === null) sim.lastFrame = ts;
+  const real = Math.min((ts - sim.lastFrame) / 1000, 0.1);
+  sim.lastFrame = ts;
+  if (sim.running) {
+    sim.acc += real * parseFloat($("tscale").value);
+    let n = 0;
+    while (sim.acc >= sim.cfg.dt && n < 30 && !sim.done) { stepOnce(); sim.acc -= sim.cfg.dt; n++; }
+    if (sim.done) sim.acc = 0;
+    drawAll();
+  }
+  $("play").textContent = sim.running ? "❚❚ 정지" : "▶ 재생";
+  requestAnimationFrame(frame);
+}
+
+// ---------------------------------------------------------------- canvas helpers
+function fitCanvas(c) {
+  const dpr = window.devicePixelRatio || 1;
+  const w = Math.round(c.clientWidth * dpr), h = Math.round(c.clientHeight * dpr);
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  const ctx = c.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { ctx, w: c.clientWidth, h: c.clientHeight };
+}
+
+// ---------------------------------------------------------------- 3D view
+const view = { az: Math.PI - 0.8, el: 0.38, dist: 2.1, target: [0.5, 0.0, 0.3] };
+const VIEW_DEFAULT = { ...view, target: view.target.slice() };
+function makeProjector(w, h) {
+  const ce = Math.cos(view.el), se = Math.sin(view.el);
+  const eye = V.add(view.target, V.scale([ce * Math.cos(view.az), ce * Math.sin(view.az), se], view.dist));
+  const f = V.scale(V.sub(view.target, eye), 1 / V.norm(V.sub(view.target, eye)));
+  let r = V.cross(f, [0, 0, 1]); r = V.scale(r, 1 / V.norm(r));
+  const u = V.cross(r, f);
+  const F = h * 1.25;
+  return (P) => {
+    const v = V.sub(P, eye);
+    const z = V.dot(v, f);
+    if (z < 0.05) return null;
+    return [w / 2 + F * V.dot(v, r) / z, h / 2 - F * V.dot(v, u) / z, z, F / z];
+  };
+}
+
+function draw3d() {
+  const { ctx, w, h } = fitCanvas($("c3d"));
+  const proj = makeProjector(w, h);
+  ctx.clearRect(0, 0, w, h);
+  const line = (a, b, style, width = 1, dash = null) => {
+    const A = proj(a), B = proj(b);
+    if (!A || !B) return;
+    ctx.strokeStyle = style; ctx.lineWidth = width; ctx.setLineDash(dash || []);
+    ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); ctx.stroke(); ctx.setLineDash([]);
+  };
+  const poly = (pts, style, width = 1, dash = null, fill = null, close = false) => {
+    ctx.beginPath();
+    let started = false;
+    for (const p of pts) { const P = proj(p); if (!P) { started = false; continue; } if (!started) { ctx.moveTo(P[0], P[1]); started = true; } else ctx.lineTo(P[0], P[1]); }
+    if (close) ctx.closePath();
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    ctx.strokeStyle = style; ctx.lineWidth = width; ctx.setLineDash(dash || []); ctx.stroke(); ctx.setLineDash([]);
+  };
+  const circle = (p, radiusM, fill, stroke = null, minPx = 2) => {
+    const P = proj(p); if (!P) return;
+    const r = Math.max(minPx, radiusM * P[3]);
+    ctx.beginPath(); ctx.arc(P[0], P[1], r, 0, 2 * Math.PI);
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1.5; ctx.stroke(); }
+  };
+  const text = (p, s, color, dx = 6, dy = -6) => { const P = proj(p); if (!P) return; ctx.fillStyle = color; ctx.font = "11px " + css("--font-mono"); ctx.fillText(s, P[0] + dx, P[1] + dy); };
+
+  // floor grid and face region
+  const grid = css("--grid"), muted = css("--muted"), accent = css("--accent");
+  for (let x = -0.5; x <= 1.75 + 1e-9; x += 0.25) line([x, -1.25, 0], [x, 1.25, 0], grid, x === 0 ? 1.5 : 0.7);
+  for (let y = -1.25; y <= 1.25 + 1e-9; y += 0.25) line([-0.5, y, 0], [1.75, y, 0], grid, y === 0 ? 1.5 : 0.7);
+  const [X0, X1] = FT.trajectories.X_RANGE, [Y0, Y1] = FT.trajectories.Y_RANGE;
+  poly([[X0, Y0, 0], [X1, Y0, 0], [X1, Y1, 0], [X0, Y1, 0]], muted, 1, [4, 4], null, true);
+  line([0, 0, 0], [0.2, 0, 0], "#d62728", 2); text([0.2, 0, 0], "x", "#d62728");
+  line([0, 0, 0], [0, 0.2, 0], "#2ca02c", 2); text([0, 0.2, 0], "y", "#2ca02c");
+  line([0, 0, 0], [0, 0, 0.2], "#1f77b4", 2); text([0, 0, 0.2], "z", "#1f77b4");
+
+  // trajectory path and trail
+  if ($("showpath").checked && sim.pathPts.length) poly(sim.pathPts, muted, 1, [6, 4]);
+  const n = sim.rec.times.length;
+  if ($("showtrail").checked && n > 1) {
+    const from = Math.max(0, n - Math.round(3 / sim.cfg.dt));
+    poly(sim.rec.face.slice(from), accent, 1.5);
+  }
+
+  // arm
+  const q = n ? sim.rec.qAct[n - 1] : sim.tracker.state.qAct;
+  const fr = robot.frames(q);
+  const pts = [[0, 0, 0], ...fr.joints.map(V.posOf), V.posOf(fr.tool)];
+  const arm = css("--arm");
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const P = proj(pts[i]); if (!P) continue;
+    line(pts[i], pts[i + 1], arm, Math.max(2, 0.022 * P[3]));
+  }
+  circle([0, 0, 0], 0.045, css("--line"), arm);
+  if ($("showaxes").checked) {
+    const { zs, os } = robot.jointAxesAndOrigins(q, fr);
+    for (let i = 0; i < robot.n; i++) line(V.sub(os[i], V.scale(zs[i], 0.035)), V.add(os[i], V.scale(zs[i], 0.035)), JOINT_COLORS[i], 2);
+  }
+  fr.joints.forEach((T, i) => circle(V.posOf(T), 0.014, JOINT_COLORS[i], css("--panel")));
+
+  // phone and camera
+  const Rt = V.rotOf(fr.tool), pt = V.posOf(fr.tool);
+  const corner = (x, y, z) => V.add(pt, V.mv3(Rt, [x, y, z]));
+  poly([corner(-0.036, -0.078, 0), corner(0.036, -0.078, 0), corner(0.036, 0.078, 0), corner(-0.036, 0.078, 0)], css("--phone"), 1, null, css("--phone"), true);
+  const cam = V.posOf(fr.camera), Rc = V.rotOf(fr.camera);
+  const camPt = (x, y, z) => V.add(cam, V.mv3(Rc, [x, y, z]));
+  circle(cam, 0.008, accent);
+
+  const face = n ? sim.rec.face[n - 1] : sim.traj.position(0);
+  const r = V.sub(face, cam);
+  const dist = V.norm(r);
+  if ($("showfov").checked) {
+    const L = Math.min(0.5, Math.max(0.15, dist * 0.45));
+    const tx = Math.tan(robot.hfov / 2) * L, ty = Math.tan(robot.vfov / 2) * L;
+    const c4 = [camPt(-tx, -ty, L), camPt(tx, -ty, L), camPt(tx, ty, L), camPt(-tx, ty, L)];
+    const inv = n ? sim.rec.inView[n - 1] : robot.inView(q, face);
+    const fovColor = inv ? accent : css("--bad");
+    poly(c4, fovColor, 1, null, "color-mix(in srgb, " + fovColor + " 12%, transparent)", true);
+    for (const c of c4) line(cam, c, fovColor, 0.8);
+    line(cam, camPt(0, 0, dist), fovColor, 1.2, [5, 4]);
+  }
+  line(cam, face, muted, 0.8, [2, 3]);
+
+  // face, shadow, estimate and predictive target
+  line(face, [face[0], face[1], 0], grid, 1, [2, 3]);
+  circle([face[0], face[1], 0], 0.06, "color-mix(in srgb, " + muted + " 25%, transparent)");
+  const ex = n ? sim.extra[n - 1] : null;
+  if (ex && ex.meas && (sim.cfg.noiseStd > 0 || sim.cfg.dropout > 0)) {
+    const P = proj(ex.meas);
+    if (P) { ctx.strokeStyle = css("--warn"); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(P[0] - 5, P[1] - 5); ctx.lineTo(P[0] + 5, P[1] + 5); ctx.moveTo(P[0] - 5, P[1] + 5); ctx.lineTo(P[0] + 5, P[1] - 5); ctx.stroke(); }
+  }
+  if (ex && ex.est && sim.cfg.perception === "camera") {
+    circle(ex.est, 0.085, null, css("--warn"));
+    text(ex.est, ex.age !== null && ex.age !== undefined ? `est (age ${ex.age.toFixed(2)} s)` : "est", css("--warn"), 12, 14);
+  }
+  if (ex && ex.target && sim.cfg.strategy === "predictive" && V.norm(V.sub(ex.target, face)) > 1e-4) {
+    circle(ex.target, 0.03, null, css("--warn"));
+    line(ex.est || face, ex.target, css("--warn"), 1, [3, 3]);
+  }
+  const inView = n ? sim.rec.inView[n - 1] : robot.inView(q, face);
+  circle(face, 0.085, inView ? css("--good") : css("--bad"), css("--panel"), 4);
+  text(face, `face (${face[0].toFixed(2)}, ${face[1].toFixed(2)}, ${face[2].toFixed(2)})`, css("--fg"), 12, -12);
+
+  $("viewinfo").textContent = `camera (${cam[0].toFixed(2)}, ${cam[1].toFixed(2)}, ${cam[2].toFixed(2)}) m · distance to face ${dist.toFixed(2)} m`;
+}
+
+// ---------------------------------------------------------------- camera view
+const camTrail = [];
+function drawCam() {
+  const { ctx, w, h } = fitCanvas($("ccam"));
+  const s = w / robot.width;
+  ctx.clearRect(0, 0, w, h);
+  const g = ctx.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, "#1b2129"); g.addColorStop(1, "#0b0e12");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = "rgba(255,255,255,0.12)"; ctx.lineWidth = 1;
+  for (let i = 1; i < 3; i++) { ctx.beginPath(); ctx.moveTo(w * i / 3, 0); ctx.lineTo(w * i / 3, h); ctx.moveTo(0, h * i / 3); ctx.lineTo(w, h * i / 3); ctx.stroke(); }
+  ctx.strokeStyle = "rgba(255,255,255,0.7)"; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(w / 2 - 14, h / 2); ctx.lineTo(w / 2 + 14, h / 2); ctx.moveTo(w / 2, h / 2 - 14); ctx.lineTo(w / 2, h / 2 + 14); ctx.stroke();
+  const r3 = robot.fx * Math.tan(3 * Math.PI / 180) * s;
+  ctx.strokeStyle = "rgba(224,107,93,0.9)"; ctx.setLineDash([4, 3]);
+  ctx.beginPath(); ctx.arc(w / 2, h / 2, r3, 0, 2 * Math.PI); ctx.stroke(); ctx.setLineDash([]);
+
+  const n = sim.rec.times.length;
+  const q = n ? sim.rec.qAct[n - 1] : sim.tracker.state.qAct;
+  const face = n ? sim.rec.face[n - 1] : sim.traj.position(0);
+  const f = robot.toCamera(q, face);
+  const [X, Y, Z] = f;
+  const yaw = Math.atan2(X, Z) * DEG, pitch = Math.atan2(Y, Z) * DEG;
+  const err = n ? sim.rec.errorDeg[n - 1] : robot.pointingError(q, face) * DEG;
+  if (n) {
+    camTrail.push(Z > 0 ? [(0.5 * robot.width + robot.fx * X / Z) * s, (0.5 * robot.height + robot.fy * Y / Z) * s] : null);
+    while (camTrail.length > 45) camTrail.shift();
+  }
+  ctx.strokeStyle = "rgba(95,179,208,0.7)"; ctx.lineWidth = 1.5; ctx.beginPath();
+  let started = false;
+  for (const p of camTrail) { if (!p) { started = false; continue; } if (!started) { ctx.moveTo(p[0], p[1]); started = true; } else ctx.lineTo(p[0], p[1]); }
+  ctx.stroke();
+
+  const ex = n ? sim.extra[n - 1] : null;
+  const good = css("--good"), bad = css("--bad"), warn = css("--warn");
+  if (ex && ex.target && sim.cfg.strategy === "predictive") {
+    const ft = robot.toCamera(q, ex.target);
+    if (ft[2] > 0) { const u = (0.5 * robot.width + robot.fx * ft[0] / ft[2]) * s, v = (0.5 * robot.height + robot.fy * ft[1] / ft[2]) * s;
+      ctx.strokeStyle = warn; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(u, v, 7, 0, 2 * Math.PI); ctx.stroke(); }
+  }
+  if (ex && ex.meas && (sim.cfg.noiseStd > 0 || sim.cfg.dropout > 0)) {
+    const fm = robot.toCamera(q, ex.meas);
+    if (fm[2] > 0) { const u = (0.5 * robot.width + robot.fx * fm[0] / fm[2]) * s, v = (0.5 * robot.height + robot.fy * fm[1] / fm[2]) * s;
+      ctx.strokeStyle = warn; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(u - 5, v - 5); ctx.lineTo(u + 5, v + 5); ctx.moveTo(u - 5, v + 5); ctx.lineTo(u + 5, v - 5); ctx.stroke(); }
+  }
+  const inView = Z > 0 && Math.abs(yaw) <= robot.hfov / 2 * DEG && Math.abs(pitch) <= robot.vfov / 2 * DEG;
+  if (Z > 0) {
+    const u = (0.5 * robot.width + robot.fx * X / Z) * s, v = (0.5 * robot.height + robot.fy * Y / Z) * s;
+    const rad = Math.min(Math.max(robot.fx * 0.08 / Z * s, 5), w);
+    if (inView) {
+      ctx.fillStyle = "rgba(76,194,122,0.25)"; ctx.beginPath(); ctx.arc(u, v, rad, 0, 2 * Math.PI); ctx.fill();
+      ctx.strokeStyle = good; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = good; ctx.beginPath(); ctx.arc(u, v, 4, 0, 2 * Math.PI); ctx.fill();
+      ctx.strokeStyle = "rgba(255,255,255,0.35)"; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.moveTo(w / 2, h / 2); ctx.lineTo(u, v); ctx.stroke(); ctx.setLineDash([]);
+    } else {
+      const dx = u - w / 2, dy = v - h / 2, m = Math.max(Math.abs(dx) / (w / 2 - 16), Math.abs(dy) / (h / 2 - 16));
+      const ex_ = w / 2 + dx / m, ey = h / 2 + dy / m, ang = Math.atan2(dy, dx);
+      ctx.fillStyle = bad; ctx.beginPath();
+      ctx.moveTo(ex_ + 12 * Math.cos(ang), ey + 12 * Math.sin(ang));
+      ctx.lineTo(ex_ + 10 * Math.cos(ang + 2.5), ey + 10 * Math.sin(ang + 2.5));
+      ctx.lineTo(ex_ + 10 * Math.cos(ang - 2.5), ey + 10 * Math.sin(ang - 2.5)); ctx.closePath(); ctx.fill();
+    }
+  } else {
+    ctx.fillStyle = bad; ctx.font = "600 13px " + css("--font-body"); ctx.fillText("face behind the camera", 12, h - 12);
+  }
+  ctx.fillStyle = "rgba(255,255,255,0.85)"; ctx.font = "11px " + css("--font-mono");
+  ctx.fillText(`yaw ${yaw.toFixed(1)}°  pitch ${pitch.toFixed(1)}°  error ${err.toFixed(2)}°`, 10, 16);
+  if (ex && ex.det && sim.cfg.perception === "camera") {
+    // what the detector reported (taken at t_capture, delivered after the latency)
+    const du = ex.det.u * s, dv = ex.det.v * s, dr = Math.max(4, 0.5 * ex.det.widthPx * s);
+    ctx.strokeStyle = warn; ctx.lineWidth = 1.5; ctx.setLineDash([4, 3]); ctx.strokeRect(du - dr, dv - dr, 2 * dr, 2 * dr); ctx.setLineDash([]);
+    ctx.fillStyle = warn; ctx.font = "10px " + css("--font-mono"); ctx.fillText(`detection t=${ex.det.tCapture.toFixed(2)}`, du + dr + 4, dv - dr + 10);
+  }
+  if (n && sim.rec.acquiring[n - 1]) { ctx.fillStyle = warn; ctx.font = "600 12px " + css("--font-body"); ctx.fillText(sim.cfg.perception === "camera" ? "SCANNING (face lost)" : "ACQUIRING (global IK)", w - 150, 16); }
+  else if (ex && ex.lost && sim.cfg.perception === "camera") { ctx.fillStyle = warn; ctx.font = "600 12px " + css("--font-body"); ctx.fillText("NO ESTIMATE", w - 100, 16); }
+  else if (ex && ex.age > sim.cfg.latency + 2 / sim.cfg.cameraFps + 1e-9 && sim.cfg.perception === "camera") { ctx.fillStyle = warn; ctx.font = "600 12px " + css("--font-body"); ctx.fillText(`COASTING ${ex.age.toFixed(1)} s`, w - 110, 16); }
+  if (n && !sim.rec.measured[n - 1]) { ctx.fillStyle = "rgba(255,255,255,0.5)"; ctx.font = "11px " + css("--font-body"); ctx.fillText(sim.cfg.perception === "camera" ? "no detection this period" : "no measurement", w - 150, h - 10); }
+  $("caminfo").innerHTML = inView ? `<span class="pill good">in view</span>` : `<span class="pill bad">out of view</span>`;
+}
+
+// ---------------------------------------------------------------- plots
+function timeWindow() {
+  const n = sim.rec.times.length;
+  if (isFinite(sim.traj.duration)) return [0, Math.max(sim.traj.duration, 1)];
+  const tNow = n ? sim.rec.times[n - 1] : 0;
+  return [Math.max(0, tNow - 10), Math.max(10, tNow)];
+}
+
+function niceStep(span, n) {
+  const raw = span / n, p = Math.pow(10, Math.floor(Math.log10(raw)));
+  for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= raw) return m * p;
+  return 10 * p;
+}
+function axes(ctx, w, h, t0, t1, y0, y1, ylabel) {
+  const L = 38, R = 8, T = 8, B = 22;
+  const sx = (t) => L + (t - t0) / (t1 - t0) * (w - L - R);
+  const sy = (y) => T + (1 - (y - y0) / (y1 - y0)) * (h - T - B);
+  ctx.strokeStyle = css("--line"); ctx.lineWidth = 1;
+  ctx.strokeRect(L, T, w - L - R, h - T - B);
+  ctx.fillStyle = css("--muted"); ctx.font = "10px " + css("--font-mono");
+  const st = niceStep(t1 - t0, 6);
+  for (let t = Math.ceil(t0 / st) * st; t <= t1 + 1e-9; t += st) {
+    ctx.fillText(t.toFixed(st < 1 ? 1 : 0), sx(t) - 8, h - 8);
+    ctx.beginPath(); ctx.moveTo(sx(t), h - B); ctx.lineTo(sx(t), h - B + 3); ctx.stroke();
+  }
+  const sy_ = niceStep(y1 - y0, 5);
+  ctx.strokeStyle = "color-mix(in srgb, " + css("--line") + " 50%, transparent)";
+  for (let y = Math.ceil(y0 / sy_) * sy_; y <= y1 + 1e-9; y += sy_) {
+    ctx.fillText(y.toFixed(0).padStart(4), 2, sy(y) + 3);
+    ctx.beginPath(); ctx.moveTo(L, sy(y)); ctx.lineTo(w - R, sy(y)); ctx.stroke();
+  }
+  ctx.fillText(ylabel, L + 4, T + 10);
+  return { sx, sy, L, R, T, B };
+}
+
+function drawErr() {
+  const { ctx, w, h } = fitCanvas($("cerr"));
+  ctx.clearRect(0, 0, w, h);
+  const [t0, t1] = timeWindow();
+  const n = sim.rec.times.length;
+  let ymax = 10;
+  for (let k = 0; k < n; k++) if (sim.rec.times[k] >= t0) ymax = Math.max(ymax, sim.rec.errorDeg[k]);
+  ymax = Math.ceil(ymax / 10) * 10;
+  const a = axes(ctx, w, h, t0, t1, 0, ymax, "deg");
+  // shading: out of view / acquiring
+  for (let k = 0; k < n; k++) {
+    if (sim.rec.times[k] < t0) continue;
+    const x0 = a.sx(sim.rec.times[k]), x1 = a.sx(Math.min(sim.rec.times[k] + sim.cfg.dt, t1));
+    if (!sim.rec.inView[k]) { ctx.fillStyle = "color-mix(in srgb, " + css("--bad") + " 14%, transparent)"; ctx.fillRect(x0, a.T, Math.max(x1 - x0, 1), h - a.T - a.B); }
+    if (sim.rec.acquiring[k]) { ctx.fillStyle = "color-mix(in srgb, " + css("--warn") + " 18%, transparent)"; ctx.fillRect(x0, a.T, Math.max(x1 - x0, 1), 6); }
+  }
+  if (t0 < 1 && 1 < t1) { ctx.fillStyle = "color-mix(in srgb, " + css("--muted") + " 12%, transparent)"; ctx.fillRect(a.sx(t0), a.T, a.sx(1) - a.sx(t0), h - a.T - a.B); }
+  ctx.strokeStyle = css("--bad"); ctx.setLineDash([5, 4]); ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(a.L, a.sy(3)); ctx.lineTo(w - a.R, a.sy(3)); ctx.stroke(); ctx.setLineDash([]);
+  ctx.strokeStyle = css("--accent"); ctx.lineWidth = 1.6; ctx.beginPath();
+  let started = false;
+  for (let k = 0; k < n; k++) {
+    if (sim.rec.times[k] < t0) continue;
+    const x = a.sx(sim.rec.times[k]), y = a.sy(Math.min(sim.rec.errorDeg[k], ymax));
+    if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+}
+
+function drawJoints() {
+  const { ctx, w, h } = fitCanvas($("cjoint"));
+  ctx.clearRect(0, 0, w, h);
+  const [t0, t1] = timeWindow();
+  const n = sim.rec.times.length;
+  let lo = -30, hi = 30;
+  for (let k = 0; k < n; k++) {
+    if (sim.rec.times[k] < t0) continue;
+    for (let i = 0; i < robot.n; i++) { lo = Math.min(lo, sim.rec.qAct[k][i] * DEG, sim.rec.qCmd[k][i] * DEG); hi = Math.max(hi, sim.rec.qAct[k][i] * DEG, sim.rec.qCmd[k][i] * DEG); }
+  }
+  lo = Math.floor(lo / 30) * 30 - 5; hi = Math.ceil(hi / 30) * 30 + 5;
+  const a = axes(ctx, w, h, t0, t1, lo, hi, "deg");
+  for (let i = 0; i < robot.n; i++) {
+    for (const [arr, dash, width] of [[sim.rec.qCmd, [3, 3], 0.8], [sim.rec.qAct, [], 1.5]]) {
+      ctx.strokeStyle = JOINT_COLORS[i]; ctx.lineWidth = width; ctx.setLineDash(dash); ctx.beginPath();
+      let started = false;
+      for (let k = 0; k < n; k++) {
+        if (sim.rec.times[k] < t0) continue;
+        const x = a.sx(sim.rec.times[k]), y = a.sy(arr[k][i] * DEG);
+        if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+      }
+      ctx.stroke(); ctx.setLineDash([]);
+    }
+  }
+  ctx.font = "10px " + css("--font-mono");
+  let x = a.L + 6;
+  robot.jointNames.forEach((name, i) => { ctx.fillStyle = JOINT_COLORS[i]; ctx.fillText(name, x, h - a.B - 6); x += ctx.measureText(name).width + 12; });
+}
+
+function drawBars() {
+  const n = sim.rec.times.length;
+  const q = n ? sim.rec.qAct[n - 1] : sim.tracker.state.qAct;
+  const qc = n ? sim.rec.qCmd[n - 1] : sim.tracker.state.qCmd;
+  const out = sim.extra.length ? sim.extra[sim.extra.length - 1] : null;
+  const satArr = n ? sim.tracker.rateLimit(sim.tracker.state.qCmd, sim.tracker.state.qCmd).saturated : [];
+  let html = "";
+  for (let i = 0; i < robot.n; i++) {
+    const lo = robot.lower[i], hi = robot.upper[i];
+    const pct = (v) => (100 * (v - lo) / (hi - lo)).toFixed(1) + "%";
+    const lim = qc[i] <= lo + 1e-9 || qc[i] >= hi - 1e-9;
+    const sat = n ? Math.abs(qc[i] - (n > 1 ? sim.rec.qCmd[n - 2][i] : qc[i])) > sim.tracker.vmax[i] * sim.cfg.dt - 1e-9 : false;
+    html += `<div class="bar ${sat ? "sat" : ""} ${lim ? "lim" : ""}"><span style="color:${JOINT_COLORS[i]}">${robot.jointNames[i]}</span>
+      <div class="track"><span class="zero" style="left:${pct(0)}"></span><span class="cmd" style="left:${pct(qc[i])}"></span><span class="act" style="left:${pct(q[i])};background:${JOINT_COLORS[i]}"></span></div>
+      <span class="val">${(q[i] * DEG).toFixed(1)}°</span></div>`;
+  }
+  html += `<div class="hint">범위: pan ±110°, lift ±100°, elbow ±97°, wrist flex ±95°, roll −157…163° · v_max ${sim.cfg.maxVelocity} rad/s</div>`;
+  $("bars").innerHTML = html;
+  void out; void satArr;
+}
+
+// ---------------------------------------------------------------- status and log
+function pythonCommand() {
+  const c = sim.cfg;
+  if (sim.traj.kind === "manual") return "python main.py track --csv face_manual.csv" + tail();
+  if (sim.traj.kind === "csv") return "python main.py track --csv FILE.csv" + tail();
+  return `python main.py track --trajectory ${sim.traj.kind} --speed ${num("speed")} --duration ${num("duration")}` + tail();
+  function tail() {
+    let t = ` --strategy ${c.strategy} --rate ${num("rate")} --tau ${c.servoTau} --max-velocity ${c.maxVelocity}` +
+      (c.maxAccel ? ` --accel ${c.maxAccel}` : "") + (c.noiseStd > 0 ? ` --noise ${c.noiseStd}` : "") + (c.dropout > 0 ? ` --dropout ${c.dropout}` : "");
+    if (c.perception === "camera") {
+      t += ` --perception camera --fps ${c.cameraFps} --latency ${c.latency}` + (c.pixelNoise ? ` --pixel-noise ${c.pixelNoise} --size-noise 0.03` : "") +
+        (c.detectProb < 1 ? ` --detect-prob ${c.detectProb}` : "") + (c.compensateLatency ? "" : " --no-latency-compensation") +
+        (c.estimatorOrder === 2 ? " --order 2" : "") + (c.scan ? "" : " --no-scan") + (c.coast !== 1.2 ? ` --coast ${c.coast}` : "") +
+        (c.fovScale !== 1 ? ` --fov-scale ${c.fovScale}` : "") + (c.mountErrorDeg ? ` --mount-error ${c.mountErrorDeg}` : "") + (c.latencyError ? ` --latency-error ${c.latencyError}` : "");
+    }
+    return t + ` --seed ${c.seed}`;
+  }
+}
+
+function drawStatus() {
+  const n = sim.rec.times.length;
+  const m = n ? FT.metrics(sim.rec) : null;
+  const t = n ? sim.rec.times[n - 1] : 0;
+  const err = n ? sim.rec.errorDeg[n - 1] : NaN;
+  const ex = n ? sim.extra[n - 1] : null;
+  const speed = ex && ex.vel ? V.norm(ex.vel) : 0;
+  const settledOk = m && !isNaN(m.settledErrorDeg);
+  let pill;
+  if (!n) pill = `<span class="pill idle">대기</span>`;
+  else if (sim.done) pill = FT.isSuccess(m) ? `<span class="pill good">SUCCESS</span>` : `<span class="pill bad">FAIL</span>`;
+  else if (settledOk) pill = FT.isSuccess(m) ? `<span class="pill good">지금까지 성공 조건 충족</span>` : `<span class="pill bad">지금까지 성공 조건 미달</span>`;
+  else pill = `<span class="pill warn">획득 구간 (얼굴 발견 후 1 s)</span>`;
+  const f = (x, d = 2) => (isNaN(x) ? "–" : x.toFixed(d));
+  $("status").innerHTML = `
+    <span class="k">시간 / 주기</span><span class="v">${t.toFixed(2)} s / ${n}</span>
+    <span class="k">조준 오차 (실제 서보)</span><span class="v">${f(err)}°</span>
+    <span class="k">rms 오차 (전체)</span><span class="v">${m ? f(m.rmsErrorDeg) : "–"}°</span>
+    <span class="k">rms 오차 (1 s 이후)</span><span class="v">${m ? f(m.settledErrorDeg) : "–"}°</span>
+    <span class="k">화면 이탈 (1 s 이후)</span><span class="v">${m ? f(100 * m.settledOutOfView, 1) : "–"} %</span>
+    <span class="k">최대 오차</span><span class="v">${m ? f(m.maxErrorDeg, 1) : "–"}°</span>
+    <span class="k">속도 포화 / 범위 한계</span><span class="v">${m ? f(100 * m.saturated, 1) + " % / " + f(100 * m.atLimit, 1) + " %" : "–"}</span>
+    <span class="k">얼굴 속도 추정</span><span class="v">${f(speed)} m/s</span>
+    <span class="k">계산 시간 (JS)</span><span class="v">${m ? f(m.computeMs, 3) : "–"} ms/주기</span>
+    <span class="k">전략 · 인지 · Δt · τ</span><span class="v">${sim.cfg.strategy} · ${sim.cfg.perception} · ${(1000 * sim.cfg.dt).toFixed(1)} ms · ${(1000 * sim.cfg.servoTau).toFixed(0)} ms</span>
+    <span class="k">획득 / 3° 도달 시각</span><span class="v">${m ? f(m.acquireTime) + " s / " + f(m.lockTime) + " s" : "–"}</span>
+    <span class="k">검출 도착 / 추정 없음</span><span class="v">${m ? f(100 * m.detected, 0) + " % / " + f(100 * m.lost, 0) + " %" : "–"}</span>
+    <span class="k">추정 위치 오차 (평균)</span><span class="v">${m && !isNaN(m.estimateErrorM) ? f(100 * m.estimateErrorM, 1) + " cm" : "–"}</span>
+    <span class="wide">${pill}${n && sim.rec.acquiring[n - 1] ? ' <span class="pill warn">' + (sim.cfg.perception === "camera" ? "scanning" : "acquiring") + '</span>' : ""}${ex && ex.lost && !(n && sim.rec.acquiring[n - 1]) && sim.cfg.perception === "camera" ? ' <span class="pill warn">no estimate</span>' : ""}</span>`;
+
+  const dur = isFinite(sim.traj.duration) ? sim.traj.duration.toFixed(1) + " s" : "∞ (manual)";
+  const ms = isFinite(sim.traj.duration) ? sim.traj.maxSpeed().toFixed(2) + " m/s" : "–";
+  let log = `trajectory: ${sim.traj.kind}, duration ${dur}, max face speed ${ms}\n`;
+  log += `strategy ${sim.cfg.strategy}, perception ${sim.cfg.perception}, rate ${num("rate")} Hz, servo lag ${(1000 * sim.cfg.servoTau).toFixed(0)} ms, v_max ${(sim.cfg.maxVelocity * 180 / Math.PI).toFixed(0)} deg/s` +
+    (sim.cfg.perception === "camera" ? `, camera ${sim.cfg.cameraFps} fps, latency ${(1000 * sim.cfg.latency).toFixed(0)} ms, detections in ${m ? f(100 * m.detected, 0) : "–"} % of periods` : "") + `, ${m ? f(m.computeMs, 3) : "–"} ms per period (JavaScript)\n`;
+  if (m) log += `acquired at ${f(m.acquireTime)} s, locked (< 3 deg) at ${f(m.lockTime)} s, face lost ${f(100 * m.lost, 1)} % of the time\n`;
+  if (m) log += `rms error ${f(m.rmsErrorDeg)} deg, max ${f(m.maxErrorDeg, 1)} deg, settled ${f(m.settledErrorDeg)} deg, out of view ${f(100 * m.settledOutOfView, 1)} %, saturated ${f(100 * m.saturated, 1)} %, joint limit ${f(100 * m.atLimit, 1)} %\n`;
+  if (sim.done) log += `result: ${FT.isSuccess(m) ? "SUCCESS" : "FAIL"}  (one second after the face was first in view: out of view <= 1 % and rms error <= 3 deg)\n`;
+  else log += `result: (running ${t.toFixed(1)} s)\n`;
+  log += `\nPython equivalent:  ${pythonCommand()}`;
+  $("log").textContent = log;
+}
+
+// ---------------------------------------------------------------- manual pad
+const pad = { x0: -0.2, x1: 1.6, y0: -1.1, y1: 1.1 };
+function drawPad() {
+  if (sim.traj.kind !== "manual") return;
+  const { ctx, w, h } = fitCanvas($("cpad"));
+  ctx.clearRect(0, 0, w, h);
+  const sx = (y) => (pad.y1 - y) / (pad.y1 - pad.y0) * w;      // y to the left -> screen left
+  const sy = (x) => (pad.x1 - x) / (pad.x1 - pad.x0) * h;      // x forward -> screen up
+  ctx.strokeStyle = css("--grid"); ctx.lineWidth = 0.7;
+  for (let x = 0; x <= 1.5; x += 0.5) { ctx.beginPath(); ctx.moveTo(0, sy(x)); ctx.lineTo(w, sy(x)); ctx.stroke(); }
+  for (let y = -1; y <= 1; y += 0.5) { ctx.beginPath(); ctx.moveTo(sx(y), 0); ctx.lineTo(sx(y), h); ctx.stroke(); }
+  const [X0, X1] = FT.trajectories.X_RANGE, [Y0, Y1] = FT.trajectories.Y_RANGE;
+  ctx.strokeStyle = css("--muted"); ctx.setLineDash([3, 3]);
+  ctx.strokeRect(sx(Y1), sy(X1), sx(Y0) - sx(Y1), sy(X0) - sy(X1)); ctx.setLineDash([]);
+  ctx.fillStyle = css("--arm"); ctx.beginPath(); ctx.arc(sx(0), sy(0), 6, 0, 2 * Math.PI); ctx.fill();
+  ctx.fillStyle = css("--muted"); ctx.font = "10px " + css("--font-mono"); ctx.fillText("robot", sx(0) + 8, sy(0) + 4);
+  const n = sim.rec.times.length;
+  const q = n ? sim.rec.qAct[n - 1] : sim.tracker.state.qAct;
+  const cam = robot.cameraPose(q);
+  const axis = V.mv3(cam.R, [0, 0, 1]);
+  ctx.strokeStyle = css("--accent"); ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(sx(cam.p[1]), sy(cam.p[0])); ctx.lineTo(sx(cam.p[1] + 1.8 * axis[1]), sy(cam.p[0] + 1.8 * axis[0])); ctx.stroke();
+  ctx.fillStyle = css("--good"); ctx.beginPath(); ctx.arc(sx(manual.pos[1]), sy(manual.pos[0]), 7, 0, 2 * Math.PI); ctx.fill();
+}
+function padEvent(e) {
+  const c = $("cpad"), r = c.getBoundingClientRect();
+  const u = (e.clientX - r.left) / r.width, v = (e.clientY - r.top) / r.height;
+  manual.pos = [Math.min(Math.max(pad.x1 - v * (pad.x1 - pad.x0), -0.2), 1.6),
+    Math.min(Math.max(pad.y1 - u * (pad.y1 - pad.y0), -1.1), 1.1), num("zman")];
+}
+let padDown = false;
+$("cpad").addEventListener("pointerdown", (e) => { padDown = true; $("cpad").setPointerCapture(e.pointerId); padEvent(e); if (!sim.running) { sim.running = true; } });
+$("cpad").addEventListener("pointermove", (e) => { if (padDown) padEvent(e); });
+$("cpad").addEventListener("pointerup", () => { padDown = false; });
+$("zman").addEventListener("input", () => { manual.pos[2] = num("zman"); });
+
+// ---------------------------------------------------------------- orbit controls
+(function () {
+  const c = $("c3d");
+  let drag = null;
+  c.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, y: e.clientY, az: view.az, el: view.el, shift: e.shiftKey || e.button === 2 }; c.setPointerCapture(e.pointerId); c.style.cursor = "grabbing"; });
+  c.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (drag.shift) { view.target[2] = Math.max(-0.2, Math.min(1.5, view.target[2] + dy * 0.003)); }
+    else { view.az = drag.az - dx * 0.008; view.el = Math.max(-0.3, Math.min(1.5, drag.el + dy * 0.008)); }
+    if (!sim.running) drawAll();
+  });
+  c.addEventListener("pointerup", () => { drag = null; c.style.cursor = "grab"; });
+  c.addEventListener("wheel", (e) => { e.preventDefault(); view.dist = Math.max(0.6, Math.min(8, view.dist * Math.exp(e.deltaY * 0.001))); if (!sim.running) drawAll(); }, { passive: false });
+  c.addEventListener("contextmenu", (e) => e.preventDefault());
+})();
+const setView = (az, el, dist, target) => { view.az = az; view.el = el; view.dist = dist; view.target = target.slice(); drawAll(); };
+$("viewreset").onclick = () => setView(VIEW_DEFAULT.az, VIEW_DEFAULT.el, VIEW_DEFAULT.dist, VIEW_DEFAULT.target);
+$("viewtop").onclick = () => setView(Math.PI, 1.45, 3.0, [0.6, 0, 0.3]);
+$("viewside").onclick = () => setView(Math.PI / 2 + 0.01, 0.1, 2.8, [0.6, 0, 0.4]);
+
+// ---------------------------------------------------------------- exports
+function download(name, text) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
+  a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+$("exportrun").onclick = () => {
+  const r = sim.rec, rows = ["t,face_x,face_y,face_z," + robot.jointNames.map((n) => "cmd_" + n).join(",") + "," + robot.jointNames.map((n) => "act_" + n).join(",") + ",error_deg,yaw_deg,pitch_deg,in_view,saturated,at_limit,measured,acquiring"];
+  for (let k = 0; k < r.times.length; k++) rows.push([r.times[k].toFixed(6), ...r.face[k].map((v) => v.toFixed(6)), ...r.qCmd[k].map((v) => v.toFixed(8)), ...r.qAct[k].map((v) => v.toFixed(8)), r.errorDeg[k].toFixed(5), r.yawDeg[k].toFixed(5), r.pitchDeg[k].toFixed(5), +r.inView[k], +r.saturated[k], +r.atLimit[k], +r.measured[k], +r.acquiring[k]].join(","));
+  download(`run_${sim.traj.kind}_${sim.cfg.strategy}.csv`, rows.join("\n"));
+};
+$("exportface").onclick = () => {
+  const r = sim.rec, rows = ["t,x,y,z"];
+  for (let k = 0; k < r.times.length; k++) rows.push([r.times[k].toFixed(6), ...r.face[k].map((v) => v.toFixed(6))].join(","));
+  download(sim.traj.kind === "manual" ? "face_manual.csv" : `face_${sim.traj.kind}.csv`, rows.join("\n"));
+};
+
+// ---------------------------------------------------------------- wiring
+function drawAll() { draw3d(); drawCam(); drawErr(); drawJoints(); drawBars(); drawStatus(); drawPad(); }
+for (const [id, fmt] of sliders) {
+  const upd = () => { $(id + "_o").textContent = fmt(num(id)); };
+  $(id).addEventListener("input", upd); upd();
+}
+const resetIds = ["kind", "speed", "duration", "seed", "q0", "rate", "tau", "vmax", "kappa", "lead", "klevel", "knull", "noise", "dropout", "pfilter", "vfilter",
+  "fps", "latency", "pxnoise", "detprob", "coast", "compensate", "order2", "scan", "fovscale", "mounterr", "laterr", "accel"];
+for (const id of resetIds) $(id).addEventListener("change", () => { camTrail.length = 0; sim.running = false; reset(); });
+for (const r of document.querySelectorAll("input[name=strategy], input[name=perception]")) r.addEventListener("change", () => { camTrail.length = 0; sim.running = false; reset(); });
+$("csvfile").addEventListener("change", (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  file.text().then((text) => {
+    try { csvTrajectory = FT.trajectories.fromCsvText(text, file.name); $("csvinfo").textContent = `${file.name}: ${csvTrajectory.params.rows} rows, ${csvTrajectory.duration.toFixed(1)} s`; }
+    catch (err) { csvTrajectory = null; $("csvinfo").textContent = err.message; }
+    camTrail.length = 0; sim.running = false; reset();
+  });
+});
+for (const id of ["showfov", "showpath", "showtrail", "showaxes"]) $(id).addEventListener("change", drawAll);
+$("play").onclick = () => { if (sim.done) { camTrail.length = 0; reset(); } sim.running = !sim.running; sim.acc = 0; };
+$("stepb").onclick = () => { sim.running = false; stepOnce(); drawAll(); };
+$("reset").onclick = () => { camTrail.length = 0; sim.running = false; reset(); };
+$("runall").onclick = () => { camTrail.length = 0; reset(); runAll(); };
+document.addEventListener("keydown", (e) => { if (e.code === "Space" && e.target.tagName !== "INPUT" && e.target.tagName !== "SELECT") { e.preventDefault(); $("play").onclick(); } });
+window.addEventListener("resize", drawAll);
+
+function applyExample(opts) {
+  $("kind").value = opts.kind; $("speed").value = opts.speed; $("duration").value = opts.duration || 8;
+  document.querySelector(`input[name=strategy][value=${opts.strategy}]`).checked = true;
+  document.querySelector(`input[name=perception][value=${opts.perception || "oracle"}]`).checked = true;
+  $("rate").value = opts.rate; $("tau").value = opts.tau; $("noise").value = opts.noise || 0; $("dropout").value = opts.dropout || 0;
+  $("vmax").value = opts.vmax || 3; $("accel").value = opts.accel || 0; $("kappa").value = 0.5; $("lead").value = 0; $("pfilter").value = 1; $("vfilter").value = 0.5;
+  $("q0").value = opts.q0 || "mid";
+  $("fps").value = opts.fps || 18; $("latency").value = opts.latency === undefined ? 300 : opts.latency; $("pxnoise").value = opts.pxnoise || 0;
+  $("detprob").value = opts.detprob || 1; $("coast").value = 1.2; $("compensate").checked = opts.compensate !== false; $("order2").checked = false;
+  $("scan").checked = true; $("fovscale").value = 1; $("mounterr").value = 0; $("laterr").value = 0;
+  for (const [id, fmt] of sliders) $(id + "_o").textContent = fmt(num(id));
+  camTrail.length = 0; reset(); sim.running = true;
+}
+$("ex1").onclick = () => applyExample({ kind: "lateral", speed: 0.8, strategy: "predictive", rate: 30, tau: 50 });
+$("ex2").onclick = () => applyExample({ kind: "lateral", speed: 0.8, strategy: "jacobian", rate: 30, tau: 100 });
+$("ex3").onclick = () => applyExample({ kind: "line", speed: 1.5, strategy: "ik", rate: 15, tau: 100 });
+$("ex4").onclick = () => applyExample({ kind: "line", speed: 0.3, strategy: "predictive", perception: "camera", rate: 30, tau: 80, vmax: 0.785, accel: 4.36, fps: 18, latency: 300, pxnoise: 8, detprob: 0.9, duration: 12 });
+$("ex5").onclick = () => applyExample({ kind: "lateral", speed: 0.5, strategy: "jacobian", perception: "camera", rate: 30, tau: 50, latency: 300, compensate: false });
+$("ex6").onclick = () => applyExample({ kind: "static", speed: 0, strategy: "predictive", perception: "camera", rate: 30, tau: 50, latency: 300, q0: "away", duration: 10 });
+$("ex7").onclick = () => applyExample({ kind: "wander", speed: 0.5, strategy: "predictive", perception: "camera", rate: 30, tau: 80, vmax: 0.785, accel: 4.36, fps: 18, latency: 300, pxnoise: 8, detprob: 0.9, duration: 12 });
+$("ex8").onclick = () => applyExample({ kind: "approach", speed: 0.6, strategy: "predictive", perception: "camera", rate: 30, tau: 50, latency: 100, pxnoise: 8, duration: 10 });
+
+// URL parameters, e.g. face_tracker_sim.html?kind=lateral&strategy=jacobian&tau=100&run=1
+(function () {
+  const p = new URLSearchParams(location.search);
+  const ids = ["kind", "speed", "duration", "seed", "q0", "rate", "tau", "vmax", "kappa", "lead", "noise", "dropout", "pfilter", "vfilter",
+    "fps", "latency", "pxnoise", "detprob", "coast", "fovscale", "mounterr", "laterr", "accel"];
+  for (const id of ids) if (p.has(id)) $(id).value = p.get(id);
+  for (const id of ["compensate", "order2", "scan"]) if (p.has(id)) $(id).checked = p.get(id) === "1";
+  if (p.has("strategy")) { const r = document.querySelector(`input[name=strategy][value=${p.get("strategy")}]`); if (r) r.checked = true; }
+  if (p.has("perception")) { const r = document.querySelector(`input[name=perception][value=${p.get("perception")}]`); if (r) r.checked = true; }
+  for (const [id, fmt] of sliders) $(id + "_o").textContent = fmt(num(id));
+  reset();
+  if (p.get("run") === "1") runAll();
+  else if (p.get("play") === "1") sim.running = true;
+})();
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
