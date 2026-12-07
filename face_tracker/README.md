@@ -35,6 +35,7 @@ python pinn_experiments.py                         # PINN 실험 4종 → result
 python tau_study.py                                # 식별된 τ를 제어기에 넣었을 때의 추적 정확도 → results/tau_study_summary.txt
 python main.py track --trajectory lateral --speed 1.0 --strategy predictive --tau 0.2 --tau-model 0.08   # 식별 전 가정: FAIL
 python main.py track --trajectory lateral --speed 1.0 --strategy predictive --tau 0.2                    # PINN 값: SUCCESS
+python profile_run.py                              # 계산 시간과 프로파일링 → results/profile_summary.txt
 python make_figures.py                             # figures/ 의 예시 그림 전부 다시 만들기
 ```
 
@@ -60,6 +61,7 @@ python make_figures.py                             # figures/ 의 예시 그림 
 | `benchmark.py` | Part IV. 랜덤 궤적 × 전략 × 지연 × 주기 (× 카메라 지연 × fps) 격자 → `results/*.csv`, 요약 |
 | `pinn_servo.py` | **PINN**: 서보 ODE τ q̇ + q = u의 시정수 τ를 실물 세션 기록에서 식별(τ가 학습 파라미터인 역문제), 데이터 전용 NN 기준선, ODE 해석해, 최소제곱 기준선 |
 | `pinn_experiments.py` | PINN 실험: 합성 검증, 실물 세션 3개 식별, 희소 데이터 NN 대 PINN, 교차 검증 |
+| `profile_run.py` | 추적 1회의 계산 시간(주기당 ms), cProfile 병목 분석, 긴 작업의 기록된 시간 |
 | `tau_study.py` | 식별된 τ가 추적 정확도에 주는 효과(같은 궤적 100개, 제어기 τ 0.08 s 대 0.20 s) |
 | `notebooks/pinn_servo_colab.ipynb` | Google Colab에 올려 "모두 실행"하면 되는 PINN 학습 노트북(모듈과 세션 기록 내장) |
 | `visualize.py`, `make_figures.py` | 오차·카메라 뷰·관절 그래프, 3D 애니메이션(GIF); 예시 그림 일괄 생성 |
@@ -89,6 +91,10 @@ URL 매개변수로 설정을 지정할 수 있다: `face_tracker_sim.html?kind=
 | 제어기에 반영했을 때(oracle, 궤적 100개) | 성공 54 % → 87 %, 안정 후 오차 3.99° → 1.60° |
 
 자세한 내용은 `REPORT.pdf` 6절, 수치는 `results/pinn_servo_summary.txt`와 `results/tau_study_summary.txt`.
+
+## 버전 관리
+
+Git으로 관리한다. `git log --oneline`으로 네 단계를 볼 수 있다: 설계(계획서, 안내문, URDF) → 시뮬레이터·제어기·테스트·벤치마크 → PINN 서보 식별과 제어기 반영 → 프로파일링, 알고리즘 선택 근거, 보고서 정리.
 
 ## 과제 항목 대응 (발표 자료의 5개 영역)
 

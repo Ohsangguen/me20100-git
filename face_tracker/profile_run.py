@@ -1,0 +1,119 @@
+"""Computation time and profiling of the tracker (run: python profile_run.py).
+
+    1. wall time of one tracking run and time per control period, for each
+       strategy and both perception modes
+    2. cProfile of one camera-mode run with the real settings: where the time
+       goes, by function and by module
+    3. recorded times of the long jobs (benchmarks, PINN training), read from
+       the result files
+
+Writes results/profile_summary.txt.
+"""
+
+import cProfile
+import contextlib
+import glob
+import io
+import json
+import os
+import pstats
+import re
+import time
+
+import numpy as np
+
+import trajectories as traj
+from main import REAL
+from simulate import run
+from tracker import STRATEGIES, TrackerConfig
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+DT = 1.0 / 30.0
+
+
+def trajectory():
+    return traj.from_csv(os.path.join(HERE, "data", "face_example.csv"))
+
+
+def timing_table():
+    rows = []
+    tr = trajectory()
+    for perception in ("oracle", "camera"):
+        for strategy in STRATEGIES:
+            kw = dict(REAL) if perception == "camera" else {}
+            cfg = TrackerConfig(strategy=strategy, dt=DT, perception=perception, **kw)
+            best = np.inf
+            for _ in range(7):                                   # best of 7: other processes only add time
+                t0 = time.perf_counter()
+                res = run(tr, cfg)
+                best = min(best, time.perf_counter() - t0)
+            periods = len(res.times)
+            rows.append((perception, strategy, tr.duration, periods, best, 1000 * best / periods))
+    return rows
+
+
+def profile():
+    cfg = TrackerConfig(strategy="predictive", dt=DT, perception="camera", **REAL)
+    pr = cProfile.Profile()
+    pr.enable()
+    res = run(trajectory(), cfg)
+    pr.disable()
+    stats = pstats.Stats(pr)
+    total = stats.total_tt
+    funcs, modules = [], {}
+    for (filename, _, name), (_, ncalls, tottime, cumtime, _) in stats.stats.items():
+        module = os.path.basename(filename) if filename.startswith(HERE) else ("numpy" if "numpy" in filename else "other (Python built-ins, standard library)")
+        modules[module] = modules.get(module, 0.0) + tottime
+        if filename.startswith(HERE):
+            funcs.append((cumtime, tottime, ncalls, f"{os.path.basename(filename)}:{name}"))
+    return total, len(res.times), sorted(funcs, reverse=True)[:10], sorted(modules.items(), key=lambda kv: -kv[1])
+
+
+def recorded_times():
+    lines = []
+    for f in sorted(glob.glob(os.path.join(HERE, "results", "benchmark_*_summary.txt"))):
+        text = open(f, encoding="utf-8").read()
+        m = re.search(r"total wall time (\d+) s", text)
+        n = re.search(r"\[\s*(\d+)/\s*\1\]", text)
+        if m:
+            lines.append(f"   {os.path.basename(f)[:-12]:42s} {int(m.group(1)):5d} s" + (f"   ({n.group(1)} runs)" if n else ""))
+    p = os.path.join(HERE, "results", "pinn_servo.json")
+    if os.path.exists(p):
+        d = json.load(open(p))
+        for name, r in d["real"].items():
+            lines.append(f"   PINN training, session {name[-6:]} ({r['samples']} samples) {r['seconds']:10.0f} s")
+    p = os.path.join(HERE, "results", "test_report.txt")
+    if os.path.exists(p):
+        m = re.search(r"(\d+) passed in ([\d.]+)s", open(p, encoding="utf-8", errors="replace").read())
+        if m:
+            lines.append(f"   test suite ({m.group(1)} tests) {float(m.group(2)):37.0f} s")
+    return lines
+
+
+def main():
+    out = []
+    say = lambda s="": (print(s, flush=True), out.append(s))
+    say("1. One tracking run (data/face_example.csv, 30 Hz; camera mode = real settings), best of 7")
+    say("   perception  strategy     simulated [s]  periods  wall time [s]  per period [ms]  budget dt/5 = 6.67 ms")
+    for perception, strategy, dur, periods, wall, ms in timing_table():
+        say(f"   {perception:10s}  {strategy:11s} {dur:12.1f} {periods:8d} {wall:13.2f} {ms:15.2f}  {'ok' if ms < 1000 * DT / 5 else 'OVER'}")
+    total, periods, funcs, modules = profile()
+    say()
+    say(f"2. cProfile of one run (camera, real settings, predictive): {total:.2f} s under the profiler, {periods} periods")
+    say("   (the profiler itself roughly doubles the time; the shares are what matter)")
+    say("   by module, own time:")
+    for name, t in modules:
+        say(f"      {name:45s} {t:6.2f} s  {100 * t / total:5.1f} %")
+    say("   top functions of this project, cumulative time (includes the functions they call):")
+    say("      cumulative [s]   share   own [s]    calls   calls/period   function")
+    for cum, tot, ncalls, name in funcs:
+        say(f"      {cum:12.2f}  {100 * cum / total:5.1f} %  {tot:7.2f} {ncalls:8d} {ncalls / periods:12.1f}   {name}")
+    say()
+    say("3. Recorded times of the long jobs (22 logical cores; benchmarks run in parallel processes)")
+    for line in recorded_times():
+        say(line)
+    open(os.path.join(HERE, "results", "profile_summary.txt"), "w", encoding="utf-8").write("\n".join(out) + "\n")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,46 @@
+1. One tracking run (data/face_example.csv, 30 Hz; camera mode = real settings), best of 7
+   perception  strategy     simulated [s]  periods  wall time [s]  per period [ms]  budget dt/5 = 6.67 ms
+   oracle      ik                  12.0      361          0.80            2.22  ok
+   oracle      jacobian            12.0      361          0.83            2.31  ok
+   oracle      predictive          12.0      361          0.85            2.34  ok
+   camera      ik                  12.0      361          0.85            2.35  ok
+   camera      jacobian            12.0      361          0.99            2.73  ok
+   camera      predictive          12.0      361          0.99            2.75  ok
+
+2. cProfile of one run (camera, real settings, predictive): 5.01 s under the profiler, 361 periods
+   (the profiler itself roughly doubles the time; the shares are what matter)
+   by module, own time:
+      kinematics.py                                   2.43 s   48.6 %
+      numpy                                           1.30 s   26.0 %
+      other (Python built-ins, standard library)      1.00 s   19.9 %
+      tracker.py                                      0.17 s    3.4 %
+      perception.py                                   0.06 s    1.2 %
+      simulate.py                                     0.02 s    0.4 %
+      ik.py                                           0.02 s    0.4 %
+      trajectories.py                                 0.01 s    0.2 %
+      profile_run.py                                  0.00 s    0.0 %
+   top functions of this project, cumulative time (includes the functions they call):
+      cumulative [s]   share   own [s]    calls   calls/period   function
+              5.00   99.9 %     0.02        1          0.0   simulate.py:run
+              3.83   76.6 %     0.02      361          1.0   tracker.py:step_camera
+              3.82   76.3 %     0.80     7914         21.9   kinematics.py:frames
+              3.55   70.9 %     0.04     7210         20.0   kinematics.py:camera_pose
+              3.38   67.5 %     0.01      352          1.0   tracker.py:target_command
+              3.31   66.1 %     0.02      352          1.0   tracker.py:desired_velocity
+              2.39   47.7 %     1.18    39570        109.6   kinematics.py:axis_angle_to_matrix
+              1.77   35.3 %     0.01      352          1.0   tracker.py:null_space_velocity
+              1.76   35.2 %     0.02      352          1.0   tracker.py:level_gradient
+              1.74   34.7 %     0.01     3520          9.8   tracker.py:c
+
+3. Recorded times of the long jobs (22 logical cores; benchmarks run in parallel processes)
+   benchmark_camera_seed2026                    250 s
+   benchmark_noisy_seed2026                      17 s
+   benchmark_real_inview_lat100_seed2026         32 s
+   benchmark_real_inview_seed2026                41 s
+   benchmark_real_seed2026                      141 s
+   benchmark_real_tau_seed2026                  127 s
+   benchmark_seed2026                           270 s
+   PINN training, session 014406 (236 samples)        266 s
+   PINN training, session 014608 (347 samples)        244 s
+   PINN training, session 014804 (377 samples)        237 s
+   test suite (134 tests)                                   216 s
