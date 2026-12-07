@@ -177,4 +177,4 @@ The bottleneck is not the control law but the **repeated forward kinematics**: a
 
 ## 9. How to reproduce
 
-Everything is reproduced by the commands in `README.md`: `python -m pytest tests`, `python mutation_check.py`, `python main.py benchmark …` (Section 5), `python pinn_experiments.py` and `python tau_study.py` (Section 6), `python profile_run.py` (Section 7), `python make_figures.py` (figures). The PINN can also be trained by running `notebooks/pinn_servo_colab.ipynb` in Colab. Example inputs are in `data/` and the random seeds are fixed. Changes are tracked with Git (`git log`).
+Everything is reproduced by the commands in `README.md`: `python -m pytest tests`, `python mutation_check.py`, `python main.py benchmark …` (Section 5), `python pinn_experiments.py` and `python tau_study.py` (Section 6), `python profile_run.py` (Section 7), `python make_figures.py` (figures). The PINN can also be trained by running `notebooks/pinn_servo_colab.ipynb` in Colab. Example inputs are in `data/` and the random seeds are fixed. Changes are tracked with Git (`git log`; repository https://github.com/Ohsangguen/me20100-git).

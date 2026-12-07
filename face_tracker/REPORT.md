@@ -177,4 +177,4 @@ $$\mathcal{L} = \underbrace{\frac{1}{N_f} \sum_{j} \left[ \tau\, \dot{q}_\theta(
 
 ## 9. 재현 방법
 
-`README.md`의 명령으로 재현된다. `python -m pytest tests`, `python mutation_check.py`, `python main.py benchmark …`(5절), `python pinn_experiments.py`와 `python tau_study.py`(6절), `python profile_run.py`(7절), `python make_figures.py`(그림). PINN 학습은 `notebooks/pinn_servo_colab.ipynb`를 Colab에서 실행해도 된다. 입력 예시는 `data/`에 있고 난수 시드는 고정되어 있다. 변경 이력은 Git으로 관리한다(`git log`).
+`README.md`의 명령으로 재현된다. `python -m pytest tests`, `python mutation_check.py`, `python main.py benchmark …`(5절), `python pinn_experiments.py`와 `python tau_study.py`(6절), `python profile_run.py`(7절), `python make_figures.py`(그림). PINN 학습은 `notebooks/pinn_servo_colab.ipynb`를 Colab에서 실행해도 된다. 입력 예시는 `data/`에 있고 난수 시드는 고정되어 있다. 변경 이력은 Git으로 관리한다(`git log`, 저장소 https://github.com/Ohsangguen/me20100-git).
