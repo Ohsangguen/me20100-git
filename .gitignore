@@ -1,0 +1,8 @@
+__pycache__/
+.pytest_cache/
+*.pyc
+# course hand-outs, slides and exported copies are not part of the source
+/*.pdf
+/*.pptx
+/presentation/
+/presentation.zip
