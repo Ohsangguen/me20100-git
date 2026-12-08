@@ -63,7 +63,7 @@ python make_figures.py                             # figures/ 의 예시 그림 
 | `pinn_experiments.py` | PINN 실험: 합성 검증, 실물 세션 3개 식별, 희소 데이터 NN 대 PINN, 교차 검증 |
 | `profile_run.py` | 추적 1회의 계산 시간(주기당 ms), cProfile 병목 분석, 긴 작업의 기록된 시간 |
 | `tau_study.py` | 식별된 τ가 추적 정확도에 주는 효과(같은 궤적 100개, 제어기 τ 0.08 s 대 0.20 s) |
-| `notebooks/pinn_servo_colab.ipynb` | Google Colab에 올려 "모두 실행"하면 되는 PINN 학습 노트북(모듈과 세션 기록 내장) |
+| `notebooks/pinn_servo_colab.ipynb` | Google Colab에서 "모두 실행"하면 되는 PINN 학습 노트북(모듈과 세션 기록 내장). Colab CPU에서 실행한 출력과 그림이 저장되어 있다 |
 | `visualize.py`, `make_figures.py` | 오차·카메라 뷰·관절 그래프, 3D 애니메이션(GIF); 예시 그림 일괄 생성 |
 | `web/` | 브라우저 대화형 시뮬레이터: `face_tracker_sim.html`(3D 팔·카메라 화면·그래프·관절 바, 마우스로 얼굴 끌기, CSV 파일 입력, oracle/camera 전환), `engine.js`(Python 엔진의 JS 포팅), `engine_cli.js`(node용, 테스트에서 사용) |
 | `main.py` | CLI (`fk`, `point`, `track`, `benchmark`, `identify`) |
