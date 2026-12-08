@@ -127,23 +127,19 @@ Generate face trajectories of several kinds (walking in a line, swaying sideways
 1. **Oracle perception.** Evaluate every strategy on at least 100 random trajectories for servo lags $\tau \in \{0, 50, 100\ \mathrm{ms}\}$ and control rates {15, 30, 60 Hz}, and report the success rate, the settled error and the saturation rate of every cell. Then answer, with numbers: up to which face speed is tracking possible, which strategy is best under servo lag, and how the control rate matters. Repeat one cell with measurement noise ($\sigma$ = 2 cm) and 10 % missed measurements.
 2. **Camera perception.** With every trajectory preceded by a stand-still phase so that it lasts at least 10 s (the robot may have to find the face first, and must then still see the whole motion), evaluate every strategy at 18 fps for latencies $L \in \{0, 100, 300, 500\ \mathrm{ms}\}$, and once with the measured real-arm settings (45 deg/s, 250 deg/s², 18 fps, 300 ms, 8 px noise, 90 % detection rate). Report the success rate, the settled error, the mean time to acquire the face and the saturation rate. Then answer: how much does latency cost, is latency compensation worth it, does a slower person make the real arm succeed, and which model errors (field of view, mounting, assumed latency) matter most.
 
+To make the results reproducible, fix the seed and use
+
+$$\Delta t = 1/30\ \mathrm{s}, \quad \tau = 50\ \mathrm{ms}, \quad v_\mathrm{max} = 3\ \mathrm{rad/s}, \quad \mathrm{hfov} = 70^\circ, \quad \mathrm{vfov} = 55^\circ, \quad \kappa = 0.5$$
+
+for the required evaluation; other values may be used for additional experiments.
+
 Your evaluation will be judged on the quality of the engineering conclusions, not on the amount of computation.
 
 ## 8. Visualization
 
 Provide, for at least one successful and one unsuccessful run: the pointing error over time with the 3° target, the face position in the image with the field-of-view rectangle, and the joint angles (command and actual). An animation of the arm in 3D with the camera view is strongly recommended.
 
-## 9. Submission Requirements
-
-Submit (1) the complete source code, (2) the automated test code, (3) instructions for running the program, including the command that runs it on a grader's trajectory file with camera perception, (4) a short project report and (5) example visualizations of successful and unsuccessful runs. The report should briefly describe your code structure, the kinematic model, any numerical methods not specified here, the inverse-kinematics and control strategies, your testing strategy and test data, the evaluation results for the random trajectories, and the limitations of your model.
-
-To make your results reproducible, fix the seed and use
-
-$$\Delta t = 1/30\ \mathrm{s}, \quad \tau = 50\ \mathrm{ms}, \quad v_\mathrm{max} = 3\ \mathrm{rad/s}, \quad \mathrm{hfov} = 70^\circ, \quad \mathrm{vfov} = 55^\circ, \quad \kappa = 0.5$$
-
-for the required evaluation; other values may be used for additional experiments.
-
-## 10. Important Notes
+## 9. Important Notes
 
 - The SO-101 joint limits are those of the URDF (shoulder pan ±110°, shoulder lift ±100°, elbow ±97°, wrist flex ±95°, wrist roll −157° … +163°). The URDF's velocity limit of 10 rad/s is a placeholder; use $v_\mathrm{max} = 3$ rad/s unless you justify another value.
 - The camera must look along the gripper's approach direction; the mounting offset is a parameter.
