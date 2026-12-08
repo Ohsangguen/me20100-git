@@ -30,10 +30,67 @@ RUNS = {
 }
 
 
+def architecture(path):
+    """Block diagram of the program: world, controller, offline identification."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib.patches import FancyBboxPatch
+
+    fig, ax = plt.subplots(figsize=(13, 6.6))
+    ax.set(xlim=(0, 13), ylim=(0, 6.6))
+    ax.axis("off")
+
+    def group(x, y, w, h, title, color):
+        ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0.05", fc=color, ec="0.45", lw=1.2, alpha=0.3))
+        ax.text(x + 0.12, y + h - 0.1, title, fontsize=11.5, fontweight="bold", va="top")
+
+    def box(x, y, w, h, title, body):
+        ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0.04", fc="white", ec="k", lw=1.1))
+        ax.text(x + w / 2, y + h - 0.14, title, ha="center", va="top", fontsize=10.5, fontweight="bold")
+        ax.text(x + w / 2, y + h - 0.48, body, ha="center", va="top", fontsize=8.8, linespacing=1.3)
+
+    def arrow(p0, p1, text="", at=None, ha="center", va="center"):
+        ax.annotate("", xy=p1, xytext=p0, arrowprops=dict(arrowstyle="-|>", lw=1.6, color="k"))
+        if text:
+            x, y = at if at else ((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2 + 0.16)
+            ax.text(x, y, text, fontsize=9, ha=ha, va=va, color="tab:blue", linespacing=1.25)
+
+    group(0.15, 3.85, 9.95, 2.6, "World  (simulate.py runs the loop)", "tab:orange")
+    group(0.15, 0.15, 9.95, 2.75, "Controller  (sees detections and its own joint readings only)", "tab:blue")
+    group(10.35, 0.15, 2.5, 6.3, "Offline identification", "tab:green")
+
+    box(0.45, 4.1, 2.45, 1.6, "trajectories.py", "face path $p_f(t)$\n11 generators or a CSV file\n(hidden from the controller)")
+    box(3.6, 4.1, 2.9, 1.6, "perception.CameraModel", "pinhole projection, field of view\nframe rate, latency queue $L$\ndetection probability, pixel noise")
+    box(7.3, 4.1, 2.5, 1.6, "servo model (tracker.py)", "$\\tau\\,\\dot q + q = q_\\mathrm{cmd}$\nvelocity, acceleration\nand joint limits")
+    box(0.45, 0.55, 2.45, 1.75, "kinematics.py, ik.py", "forward kinematics, Jacobians,\ndamped least-squares\ninverse kinematics\n(used by estimator and tracker)")
+    box(3.6, 0.55, 2.9, 1.75, "perception.FaceEstimator", "3D position from the pixels and the\njoint history at the capture time,\nvelocity, latency extrapolation,\ncoast / lost")
+    box(7.3, 0.55, 2.5, 1.75, "tracker.Tracker", "ik / jacobian / predictive\n(horizon from $\\tau$),\nscan when lost,\ncommand limits")
+    box(10.55, 4.1, 2.1, 1.6, "real SO-101 logs", "data/real_sessions\ntime, command $u$,\nmeasured angle $q$")
+    box(10.55, 0.55, 2.1, 1.75, "pinn_servo.py", "PINN with\ntrainable $\\tau$,\nleast squares as an\nindependent check")
+
+    arrow((2.9, 4.9), (3.6, 4.9), "$p_f(t)$")
+    arrow((7.3, 4.9), (6.5, 4.9), "$q_\\mathrm{act}$")
+    arrow((6.2, 4.1), (6.2, 2.3), "detections $(u, v, w)$ with capture time,\nonly inside the image, delayed by $L$", at=(6.05, 3.38), ha="right")
+    arrow((6.5, 1.4), (7.3, 1.4), "$\\hat p_f,\\ \\hat v$")
+    arrow((2.9, 1.4), (3.6, 1.4))
+    arrow((8.1, 2.3), (8.1, 4.1), "$q_\\mathrm{cmd}$", at=(7.98, 3.38), ha="right")
+    arrow((9.2, 4.1), (9.2, 2.3), "$q_\\mathrm{act}$\n(joint\nreading)", at=(9.3, 3.38), ha="left")
+    arrow((11.6, 4.1), (11.6, 2.3), "$(t, u, q)$", at=(11.72, 3.38), ha="left")
+    arrow((10.55, 1.4), (9.8, 1.4), "$\\tau$", at=(10.18, 1.62))
+    ax.text(9.95, 5.98, "result per period: errors, flags; per run: SUCCESS / FAIL  (main.py, benchmark.py, visualize.py)",
+            fontsize=8.6, ha="right", va="top", color="0.25")
+
+    fig.tight_layout()
+    fig.savefig(path, dpi=170)
+    plt.close(fig)
+
+
 if __name__ == "__main__":
     here = os.path.dirname(os.path.abspath(__file__))
     os.chdir(here)
     os.makedirs("figures", exist_ok=True)
+    architecture("figures/architecture.png")
     log = []
     for name, args in RUNS.items():
         buf = io.StringIO()

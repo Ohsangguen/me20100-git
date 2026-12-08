@@ -84,7 +84,7 @@ def recorded_times():
             lines.append(f"   PINN training, session {name[-6:]} ({r['samples']} samples) {r['seconds']:10.0f} s")
     p = os.path.join(HERE, "results", "test_report.txt")
     if os.path.exists(p):
-        m = re.search(r"(\d+) passed in ([\d.]+)s", open(p, encoding="utf-8", errors="replace").read())
+        m = re.search(r"(\d+) passed(?:, \d+ \w+)* in ([\d.]+)s", open(p, encoding="utf-8", errors="replace").read())
         if m:
             lines.append(f"   test suite ({m.group(1)} tests) {float(m.group(2)):37.0f} s")
     return lines
@@ -109,7 +109,7 @@ def main():
     for cum, tot, ncalls, name in funcs:
         say(f"      {cum:12.2f}  {100 * cum / total:5.1f} %  {tot:7.2f} {ncalls:8d} {ncalls / periods:12.1f}   {name}")
     say()
-    say("3. Recorded times of the long jobs (22 logical cores; benchmarks run in parallel processes)")
+    say(f"3. Recorded times of the long jobs ({os.cpu_count()} logical cores; benchmarks run in parallel processes)")
     for line in recorded_times():
         say(line)
     open(os.path.join(HERE, "results", "profile_summary.txt"), "w", encoding="utf-8").write("\n".join(out) + "\n")

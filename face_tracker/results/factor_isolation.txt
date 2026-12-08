@@ -1,12 +1,14 @@
-real settings, predictive, trajectories <= 0.5 m/s (stand-still phase first, >= 10 s), camera pointed at the face at t = 0
-| variant | success | mean settled rms |
-|---|---|---|
-| 실측 그대로 (L 0.3 s) | 3/9 | 3.86° |
-| 서보 3 rad/s·가속도 무제한 | 4/9 | 3.10° |
-| τ = 0 | 3/9 | 3.24° |
-| 30 fps | 3/9 | 3.79° |
-| 픽셀 잡음·누락 없음 | 3/9 | 3.86° |
-| **L = 0.1 s** | **9/9** | **1.54°** |
-| **L = 0** | **9/9** | **0.79°** |
-| 2차(가속도) 추정 | 0/9 | 5.13° |
-| 속도 창 0.5 s | 3/9 | 4.08° |
+Factor isolation: predictive strategy, camera perception, real settings (servo tau 0.20 s), 30 Hz;
+9 random trajectories with max face speed <= 0.5 m/s (seed 2026, held to >= 10 s),
+camera pointed at the face at t = 0.  One factor is changed per row.
+
+variant                                         success   mean settled rms
+real settings (latency 0.3 s)                     2/9             5.06 deg
+fast servos (3 rad/s, no acceleration limit)      3/9             3.94 deg
+no servo lag (tau = 0)                            3/9             3.24 deg
+30 fps                                            2/9             4.98 deg
+no pixel noise, no missed detections              2/9             5.12 deg
+latency 0.1 s                                     7/9             2.29 deg
+latency 0                                         9/9             1.22 deg
+estimator: second order (acceleration)            0/9             6.24 deg
+estimator: velocity window 0.5 s                  1/9             5.35 deg

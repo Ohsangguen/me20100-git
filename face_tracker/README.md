@@ -2,20 +2,20 @@
 
 **Sanggeun Oh · 20220416**
 
-문서 구분: **결과 보고서** = `REPORT.pdf`(한국어), `REPORT_en.pdf`(영문). 상위 폴더의 `Final_Report_KO.pdf`, `Final_Report_EN.pdf`와 같은 파일이다. **안내문** = 상위 폴더의 `Guide_KO.pdf`, `Guide_EN.pdf`(프로젝트 범위와 요구사항, 직접 작성).
+문서 구분: **결과 보고서** = `REPORT.pdf`(한국어), `REPORT_en.pdf`(영문). 상위 폴더의 `Final_Report_KO.pdf`, `Final_Report_EN.pdf`와 같은 파일이다. **안내문** = 상위 폴더의 `Guide_KO.pdf`, `Guide_EN.pdf`(프로젝트 범위와 요구사항을 설계 단계에서 직접 정리한 문서, 원본 `Project_Guide_KO.md`, `Project_Guide_EN.md`). 전체 파일 안내는 상위 폴더의 `README.md`.
 
 SO-101 로봇팔(5축 + 그리퍼) 끝에 핸드폰을 달고, 움직이는 사람의 얼굴이 항상 카메라 화면 가운데에 오도록 관절 각도를 매 제어 주기마다 계산한다. 실제 로봇 없이 기구학 모델, 서보 모델, 카메라 모델, 가상 얼굴 궤적으로 시뮬레이션하고 추적 성능을 수치로 평가한다.
 
 로봇은 사람이 어디로 갈지 모른다. 궤적은 **세계(world)**의 입력(파일)이고, 제어기는 두 가지 **인지(perception)** 중 하나로만 얼굴을 안다.
 
 - `oracle` — 매 주기 얼굴의 3D 위치를 받는다(제어 법칙 개발·비교용, 잡음·누락 옵션).
-- `camera` — 핸드폰 카메라의 얼굴 **검출**(픽셀 위치 u, v와 얼굴 폭 픽셀)만 받는다. 카메라 프레임률(기본 18 fps)로 찍히고, 지연 L(기본 0.3 s) 뒤에 도착하며, 얼굴이 화면 안에 있을 때만 검출된다. 제어기는 자기 관절 읽기 이력으로 3D를 복원하고, 속도를 추정해 지연을 외삽하며, 얼굴을 놓치면 코스팅→정지→분실 판정→어깨 스캔으로 다시 찾는다. 실물 SO-101 + 아이폰 실험(2026-11-03, `lerobot_tools/track_face_real.py`)에서 측정한 값(18 fps, 0.30 s, 45°/s, 250°/s², 검출 ~90 %)을 `--real` 프리셋으로 둔다.
+- `camera` — 핸드폰 카메라의 얼굴 **검출**(픽셀 위치 u, v와 얼굴 폭 픽셀)만 받는다. 카메라 프레임률(기본 18 fps)로 찍히고, 지연 L(기본 0.3 s) 뒤에 도착하며, 얼굴이 화면 안에 있을 때만 검출된다. 제어기는 자기 관절 읽기 이력으로 3D를 복원하고, 속도를 추정해 지연을 외삽하며, 얼굴을 놓치면 코스팅→정지→분실 판정→어깨 스캔으로 다시 찾는다. 실물 SO-101 + 아이폰 실험(2026-11-03, 기록은 `data/real_sessions/`)에서 측정한 값(18 fps, 0.30 s, 45°/s, 250°/s², 검출 ~90 %)을 `--real` 프리셋으로 둔다.
 
 ## 실행
 
 ```bash
 pip install -r requirements.txt
-python -m pytest tests -v                          # 자동 테스트, results/test_report.txt
+python -m pytest tests -v                          # 자동 테스트 (저장된 출력: results/test_report.txt)
 python mutation_check.py                           # 테스트가 일부러 심은 버그를 잡는지 확인
 
 python main.py fk --q 0 -30 40 20 0                # 관절 각도(deg) → 카메라 위치·광축
@@ -31,8 +31,9 @@ python main.py benchmark --n 100 --seed 2026 --real --taus 0.08 --rates 30 --lat
 python main.py benchmark --n 100 --seed 2026 --real --taus 0.08 0.2 --rates 30 --latencies 0.1 0.3 --min-duration 10 --out results/benchmark_real_tau_seed2026.csv
 
 python main.py identify --session data/real_sessions/track_20261103_014608.csv            # PINN으로 서보 시정수 식별 (PyTorch 필요, 약 1분)
-python pinn_experiments.py                         # PINN 실험 4종 → results/pinn_servo_summary.txt, figures/pinn_*.png (CPU 약 15분)
+python pinn_experiments.py                         # PINN 실험 4종 → results/pinn_servo_summary.txt, figures/pinn_*.png (CPU 약 35~40분)
 python tau_study.py                                # 식별된 τ를 제어기에 넣었을 때의 추적 정확도 → results/tau_study_summary.txt
+python factor_isolation.py                         # 실측 설정에서 한 요인씩 이상화 → results/factor_isolation.txt
 python main.py track --trajectory lateral --speed 1.0 --strategy predictive --tau 0.2 --tau-model 0.08   # 식별 전 가정: FAIL
 python main.py track --trajectory lateral --speed 1.0 --strategy predictive --tau 0.2                    # PINN 값: SUCCESS
 python profile_run.py                              # 계산 시간과 프로파일링 → results/profile_summary.txt
@@ -63,11 +64,12 @@ python make_figures.py                             # figures/ 의 예시 그림 
 | `pinn_experiments.py` | PINN 실험: 합성 검증, 실물 세션 3개 식별, 희소 데이터 NN 대 PINN, 교차 검증 |
 | `profile_run.py` | 추적 1회의 계산 시간(주기당 ms), cProfile 병목 분석, 긴 작업의 기록된 시간 |
 | `tau_study.py` | 식별된 τ가 추적 정확도에 주는 효과(같은 궤적 100개, 제어기 τ 0.08 s 대 0.20 s) |
+| `factor_isolation.py` | 실측 설정에서 서보 속도, 서보 지연, 프레임률, 잡음, 검출 지연을 하나씩 이상화했을 때의 성공 수(느린 궤적 9개) |
 | `notebooks/pinn_servo_colab.ipynb` | Google Colab에서 "모두 실행"하면 되는 PINN 학습 노트북(모듈과 세션 기록 내장). Colab CPU에서 실행한 출력과 그림이 저장되어 있다 |
-| `visualize.py`, `make_figures.py` | 오차·카메라 뷰·관절 그래프, 3D 애니메이션(GIF); 예시 그림 일괄 생성 |
+| `visualize.py`, `make_figures.py` | 오차·카메라 뷰·관절 그래프, 3D 애니메이션(GIF); 예시 그림과 구조도(`figures/architecture.png`) 일괄 생성 |
 | `web/` | 브라우저 대화형 시뮬레이터: `face_tracker_sim.html`(3D 팔·카메라 화면·그래프·관절 바, 마우스로 얼굴 끌기, CSV 파일 입력, oracle/camera 전환), `engine.js`(Python 엔진의 JS 포팅), `engine_cli.js`(node용, 테스트에서 사용) |
 | `main.py` | CLI (`fk`, `point`, `track`, `benchmark`, `identify`) |
-| `tests/` | `test_kinematics.py`(단위 27), `test_ik.py`(단위 14), `test_trajectories.py`(단위 12), `test_perception.py`(단위 12), `test_pinn_servo.py`(단위 11, PyTorch 없으면 4개 건너뜀), `test_tracker.py`(통합 18), `test_camera_tracking.py`(통합 13), `test_system.py`(시스템 5), `test_grader_files.py`(시스템 8), `test_web_engine.py`(JS 엔진 = Python 엔진 14, node 필요) |
+| `tests/` | `test_kinematics.py`(단위 27), `test_ik.py`(단위 14), `test_trajectories.py`(단위 12), `test_perception.py`(단위 12), `test_pinn_servo.py`(단위 11, PyTorch 없으면 4개 건너뜀), `test_tracker.py`(통합 18), `test_camera_tracking.py`(통합 13), `test_system.py`(시스템 7), `test_grader_files.py`(시스템 8), `test_web_engine.py`(JS 엔진 = Python 엔진 14, node 필요) |
 | `mutation_check.py` | 변이 검사 (24종) |
 | `data/`, `results/`, `figures/` | 로봇 파라미터·예시 궤적(`face_example.csv`, 뒤에서 걸어 들어오는 `face_from_behind.csv`), 실물 팔 세션 기록(`real_sessions/`, 열 t, pan_cmd, pan_present 등), 결과 CSV와 요약, 그림과 애니메이션(`figures/README_figures.txt`에 각 그림의 명령과 출력) |
 
@@ -94,7 +96,7 @@ URL 매개변수로 설정을 지정할 수 있다: `face_tracker_sim.html?kind=
 
 ## 버전 관리
 
-Git으로 관리한다. 저장소: https://github.com/Ohsangguen/me20100-git . `git log --oneline`으로 네 단계를 볼 수 있다: 설계(계획서, 안내문, URDF) → 시뮬레이터·제어기·테스트·벤치마크 → PINN 서보 식별과 제어기 반영 → 프로파일링, 알고리즘 선택 근거, 보고서 정리.
+Git으로 관리한다. 저장소: https://github.com/Ohsangguen/me20100-git . `git log --oneline`으로 단계를 볼 수 있다: 설계(기획안, 안내문, URDF) → 시뮬레이터·제어기·테스트·벤치마크 → PINN 서보 식별과 제어기 반영 → 프로파일링, 알고리즘 선택 근거, 보고서 정리 → 요구사항 충족 표, 재현 스크립트, 구조도.
 
 ## 과제 항목 대응 (발표 자료의 5개 영역)
 

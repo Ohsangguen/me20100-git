@@ -5,6 +5,7 @@ error <= 3 deg, limits never violated, deterministic results)."""
 import csv
 import os
 import sys
+import time
 
 import numpy as np
 import pytest
@@ -38,6 +39,30 @@ def test_requirement_limits_are_never_violated_over_random_trajectories():
         dq = np.abs(np.diff(res.q_act, axis=0)) / res.config.dt
         assert np.all(dq <= robot.max_velocity + 1e-9)
         assert res.metrics()["compute_ms"] < 25.0      # ~1.5 ms alone; generous for a loaded machine
+
+
+def test_requirement_one_period_fits_the_computation_budget():
+    # performance requirement: one control period is computed in less than dt / 5 (6.67 ms at 30 Hz).
+    # Measured as CPU time of this process for the whole loop (world included, so an upper bound),
+    # best of three runs: wall time would depend on what else the machine is doing
+    tr = line([1.0, -0.6, 0.5], [1.0, 0.6, 0.5], 0.5)
+    for perception in ("oracle", "camera"):
+        cfg = TrackerConfig(strategy="predictive", dt=1 / 30, perception=perception)
+        best = np.inf
+        for _ in range(3):
+            t0 = time.process_time()
+            periods = len(run(tr, cfg).times)
+            best = min(best, 1000 * (time.process_time() - t0) / periods)
+        assert best < 1000 * cfg.dt / 5
+
+
+def test_cli_reports_a_missing_or_broken_trajectory_file(tmp_path):
+    with pytest.raises(SystemExit, match="cannot use the trajectory file"):
+        main(["track", "--csv", str(tmp_path / "nowhere.csv")])
+    bad = tmp_path / "bad.csv"
+    bad.write_text("t,x,y\n0,1,0\n1,1,0\n", encoding="utf-8")
+    with pytest.raises(SystemExit, match="missing column"):
+        main(["track", "--csv", str(bad)])
 
 
 def test_results_are_deterministic():

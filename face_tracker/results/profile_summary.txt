@@ -43,4 +43,4 @@
    PINN training, session 014406 (236 samples)        266 s
    PINN training, session 014608 (347 samples)        244 s
    PINN training, session 014804 (377 samples)        237 s
-   test suite (134 tests)                                   216 s
+   test suite (136 tests)                                   154 s

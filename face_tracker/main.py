@@ -33,7 +33,10 @@ def make_trajectory(args):
     rng = np.random.default_rng(args.seed)
     speed = args.speed
     if args.csv:
-        return traj.from_csv(args.csv)
+        try:
+            return traj.from_csv(args.csv)
+        except (OSError, ValueError) as exc:
+            sys.exit(f"cannot use the trajectory file: {exc}")
     if args.trajectory == "static":
         return traj.static([1.0, 0.0, 0.5], args.duration)
     if args.trajectory == "line":
@@ -60,7 +63,7 @@ def make_trajectory(args):
     sys.exit(f"unknown trajectory {args.trajectory}")
 
 
-# measured on the real SO-101 + iPhone (lerobot_tools/track_face_real.py, 2026-11-03):
+# measured on the real SO-101 + iPhone (tracking experiment of 2026-11-03, logs in data/real_sessions):
 # 45 deg/s, 250 deg/s^2, ~18 fps, 0.3 s camera-to-command latency, ~10 % missed detections.
 # servo_tau: 0.08 s was assumed at first; the PINN identification on three logged sessions
 # (pinn_servo.py, results/pinn_servo_summary.txt) gives 0.18-0.24 s, mean 0.20 s
