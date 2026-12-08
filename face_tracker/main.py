@@ -32,6 +32,8 @@ from tracker import PERCEPTIONS, STRATEGIES, TrackerConfig
 def make_trajectory(args):
     rng = np.random.default_rng(args.seed)
     speed = args.speed
+    if speed <= 0 or args.duration <= 0:
+        sys.exit("invalid option: --speed and --duration must be positive")
     if args.csv:
         try:
             return traj.from_csv(args.csv)
@@ -71,7 +73,14 @@ REAL = dict(max_velocity=math.radians(45), max_accel=math.radians(250), camera_f
             pixel_noise=8.0, size_noise=0.03, detect_prob=0.9, servo_tau=0.20)
 
 
+# command-line option of each REAL setting: --real fills in only what the user did not give
+REAL_OPTIONS = dict(max_velocity="--max-velocity", max_accel="--accel", camera_fps="--fps", latency="--latency",
+                    pixel_noise="--pixel-noise", size_noise="--size-noise", detect_prob="--detect-prob", servo_tau="--tau")
+
+
 def config_from_args(args):
+    if args.rate <= 0:
+        sys.exit("invalid option: --rate must be positive")
     kw = dict(strategy=args.strategy, dt=1.0 / args.rate, servo_tau=args.tau, max_velocity=args.max_velocity,
               max_accel=args.accel, noise_std=args.noise, dropout=args.dropout, seed=args.seed,
               perception=args.perception, camera_fps=args.fps, latency=args.latency,
@@ -81,9 +90,13 @@ def config_from_args(args):
               fov_scale=args.fov_scale, mount_error_deg=args.mount_error, latency_error=args.latency_error,
               tau_model=args.tau_model)
     if args.real:
-        kw.update(REAL)
+        given = getattr(args, "given_options", set())
+        kw.update({key: value for key, value in REAL.items() if REAL_OPTIONS[key] not in given})
         kw["perception"] = "camera"
-    return TrackerConfig(**kw)
+    try:
+        return TrackerConfig(**kw)
+    except ValueError as exc:
+        sys.exit(f"invalid option: {exc}")
 
 
 def cmd_fk(args):
@@ -165,8 +178,9 @@ def add_tracker_args(p):
     p.add_argument("--order", type=int, default=1, choices=[1, 2],
                    help="estimator: 1 constant velocity, 2 constant acceleration")
     p.add_argument("--no-latency-compensation", action="store_true")
-    p.add_argument("--coast", type=float, default=1.2, help="s of coasting after the face is lost")
-    p.add_argument("--lost-after", type=float, default=4.0, help="s without detection before the face is lost")
+    p.add_argument("--coast", type=float, default=TrackerConfig.coast, help="s of coasting after the face is lost")
+    p.add_argument("--lost-after", type=float, default=TrackerConfig.lost_after,
+                   help="s without detection before the face is lost")
     p.add_argument("--no-scan", action="store_true", help="do not sweep the shoulder when the face is lost")
     p.add_argument("--deadband", type=float, default=0.0, help="deg; no correction below this error")
     p.add_argument("--fov-scale", type=float, default=1.0, help="controller model error: field-of-view factor")
@@ -247,6 +261,7 @@ def main(argv=None):
     p.set_defaults(func=cmd_identify)
 
     args = parser.parse_args(argv)
+    args.given_options = {token.split("=")[0] for token in (sys.argv[1:] if argv is None else argv) if token.startswith("--")}
     args.func(args)
 
 

@@ -13,6 +13,7 @@ Writes results/tau_study_summary.txt.
 import math
 import os
 import sys
+import time
 from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
@@ -48,6 +49,7 @@ def one(task):
 
 
 def main(n=100, seed=2026):
+    t_start = time.time()
     tasks = [(c, tm, k, seed) for c in CASES for tm in (TAU_ASSUMED, TAU_REAL) for k in range(n)]
     with ProcessPoolExecutor() as ex:
         rows = list(ex.map(one, tasks, chunksize=8))
@@ -68,6 +70,7 @@ def main(n=100, seed=2026):
         good = np.isfinite(d)
         lines.append(f"{'':40s} paired: better on {int((d[good] > 0).sum())} of {int(good.sum())}, mean reduction {np.nanmean(d):+.2f}°")
         lines.append("")
+    lines.append(f"total wall time {time.time() - t_start:.0f} s ({len(tasks)} runs in parallel processes)")
     text = "\n".join(lines)
     print(text)
     here = os.path.dirname(os.path.abspath(__file__))

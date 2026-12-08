@@ -11,6 +11,7 @@ Run: python factor_isolation.py     Writes results/factor_isolation.txt.
 """
 
 import os
+import time
 
 import numpy as np
 
@@ -47,6 +48,7 @@ def cases():
 
 
 def main():
+    t_start = time.time()
     trajectories = cases()
     lines = [f"Factor isolation: predictive strategy, camera perception, real settings (servo tau {REAL['servo_tau']:.2f} s), 30 Hz;",
              f"{len(trajectories)} random trajectories with max face speed <= {MAX_SPEED} m/s (seed {SEED}, held to >= 10 s),",
@@ -59,6 +61,7 @@ def main():
         err = np.mean([r.metrics()["settled_error_deg"] for r in results])
         lines.append(f"{name:46s} {ok:>4d}/{len(results):<3d} {err:14.2f} deg")
         print(lines[-1], flush=True)
+    lines += ["", f"total wall time {time.time() - t_start:.0f} s ({len(VARIANTS) * len(trajectories)} runs, one process)"]
     here = os.path.dirname(os.path.abspath(__file__))
     open(os.path.join(here, "results", "factor_isolation.txt"), "w", encoding="utf-8").write("\n".join(lines) + "\n")
 

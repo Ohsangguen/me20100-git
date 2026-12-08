@@ -82,11 +82,19 @@ def recorded_times():
         d = json.load(open(p))
         for name, r in d["real"].items():
             lines.append(f"   PINN training, session {name[-6:]} ({r['samples']} samples) {r['seconds']:10.0f} s")
+    for label, name in (("PINN experiments, all 12 trainings", "pinn_servo_summary.txt"), ("tau_study", "tau_study_summary.txt"),
+                        ("factor_isolation", "factor_isolation.txt")):
+        p = os.path.join(HERE, "results", name)
+        m = re.search(r"total wall time (\d+) s", open(p, encoding="utf-8").read()) if os.path.exists(p) else None
+        if m:
+            lines.append(f"   {label:42s} {int(m.group(1)):5d} s")
     p = os.path.join(HERE, "results", "test_report.txt")
     if os.path.exists(p):
         m = re.search(r"(\d+) passed(?:, \d+ \w+)* in ([\d.]+)s", open(p, encoding="utf-8", errors="replace").read())
         if m:
             lines.append(f"   test suite ({m.group(1)} tests) {float(m.group(2)):37.0f} s")
+    total = sum(int(re.search(r"(\d+) s", line[30:]).group(1)) for line in lines if not line.startswith("   PINN training, session"))
+    lines.append(f"   sum of the jobs above (single PINN trainings are part of the experiments) {total:8d} s = {total / 60:.0f} min")
     return lines
 
 

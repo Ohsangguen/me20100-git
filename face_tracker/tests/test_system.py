@@ -65,6 +65,21 @@ def test_cli_reports_a_missing_or_broken_trajectory_file(tmp_path):
         main(["track", "--csv", str(bad)])
 
 
+def test_cli_real_preset_keeps_the_options_given_by_the_user(capsys):
+    main(["track", "--csv", os.path.join(HERE, "data", "face_example.csv"), "--real", "--latency", "0.1", "--fps=30"])
+    out = capsys.readouterr().out
+    assert "camera 30 fps, latency 100 ms" in out and "servo lag 200 ms, v_max 45 deg/s" in out
+    main(["track", "--csv", os.path.join(HERE, "data", "face_example.csv"), "--real"])
+    assert "camera 18 fps, latency 300 ms" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("option,value", [("--rate", "0"), ("--speed", "0"), ("--accel", "-5"),
+                                          ("--detect-prob", "2"), ("--max-velocity", "0"), ("--fps", "0")])
+def test_cli_rejects_invalid_option_values(option, value):
+    with pytest.raises(SystemExit, match="invalid option"):
+        main(["track", "--trajectory", "line", option, value])
+
+
 def test_results_are_deterministic():
     tr = line([1.0, -0.6, 0.5], [1.0, 0.6, 0.5], 0.8)
     cfg = TrackerConfig(strategy="predictive", noise_std=0.02, dropout=0.1, seed=3)

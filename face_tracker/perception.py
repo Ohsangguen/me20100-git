@@ -107,7 +107,8 @@ class FaceEstimator:
     after `lost_after` seconds the face is declared lost (None).
     """
 
-    def __init__(self, robot, face_width=FACE_WIDTH, velocity_window=0.5, coast=1.2, lost_after=4.0,
+    # the defaults are those of tracker.TrackerConfig, which passes its own values
+    def __init__(self, robot, face_width=FACE_WIDTH, velocity_window=0.3, coast=1.2, lost_after=2.0,
                  order=1, history=3.0):
         self.robot = robot
         self.face_width = face_width
@@ -186,6 +187,3 @@ class FaceEstimator:
             return p_last + self.velocity * age * fade + 0.5 * acc * min(age, 0.5), v_now + acc, age
         p_hold = p_last + self.velocity * 0.5 * self.coast
         return p_hold, np.zeros(3), age
-
-    def seen_recently(self, t, within):
-        return self.last_seen is not None and t - self.last_seen <= within

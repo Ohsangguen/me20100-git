@@ -83,15 +83,19 @@ class TestTracking:
             assert res.in_view[-1]
 
     def test_constant_velocity_lag_of_the_proportional_law(self):
-        # resolved-rate control with gain K behind a target moving at angular
-        # rate w settles at an error of about w / K (ideal servos, no limits)
+        # resolved-rate control that removes a fraction kappa = K dt of the error per period,
+        # behind a target moving at angular rate w (ideal servos, no limits): the error
+        # recorded after each correction settles at e = e (1 - kappa) + w dt (1 - kappa),
+        # i.e. e = w (1 - kappa) / K.  Checked where the face crosses the centre line,
+        # with w = v / (distance camera - face); kappa = 1 leaves no steady error
         tr = line([1.0, -0.5, 0.5], [1.0, 0.5, 0.5], speed=0.4, pause=0.5)
-        cfg = TrackerConfig(strategy="jacobian", gain=8.0, servo_tau=0.0, max_velocity=1e6, k_level=0.0)
-        res = run(tr, cfg)
-        moving = (res.times > 1.5) & (res.times < 2.5)
-        omega = 0.4 / 1.0                                     # rad/s seen from 1 m
-        expected = math.degrees(omega / 8.0)
-        assert np.mean(res.error_deg[moving]) == pytest.approx(expected, rel=0.35)
+        for gain in (8.0, 15.0, 30.0):
+            cfg = TrackerConfig(strategy="jacobian", gain=gain, servo_tau=0.0, max_velocity=1e6, k_level=0.0)
+            res = run(tr, cfg)
+            k = int(np.argmin(np.abs(res.face[:, 1])))
+            omega = 0.4 / np.linalg.norm(res.face[k] - R.camera_pose(res.q_act[k])[0])
+            expected = math.degrees(omega * (1.0 - gain * cfg.dt) / gain)
+            assert res.error_deg[k] == pytest.approx(expected, rel=0.03, abs=0.01)
 
     def test_prediction_removes_most_of_the_lag(self):
         tr = lateral([0.9, 0.0, 0.5], 0.4, 2.0, 6.0)

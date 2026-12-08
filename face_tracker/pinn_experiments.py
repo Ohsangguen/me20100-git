@@ -14,6 +14,7 @@ Writes results/pinn_servo.json, results/pinn_servo_summary.txt and figures/pinn_
 import json
 import os
 import sys
+import time
 
 import numpy as np
 
@@ -37,6 +38,7 @@ def main():
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
+    t_start = time.time()
     out = {"window_s": WINDOW, "tau_assumed": TAU_ASSUMED}
     lines = []
 
@@ -115,9 +117,13 @@ def main():
         out["cross"][name] = dict(duration=float(t[-1]), rms_no_model=e0, rms_assumed=e1, tau_other=tau_other, rms_identified=e2)
         say(f"   {name[-6:]}   {t[-1]:10.0f}   {e0:14.2f}   {e1:18.2f}   {e2:14.2f}  (tau {tau_other:.3f} s)")
 
+    out["total_seconds"] = time.time() - t_start
+    say()
+    say(f"total wall time {out['total_seconds']:.0f} s (12 trainings on a CPU: 9 PINN, 3 data-only NN)")
+
     os.makedirs(os.path.join(HERE, "results"), exist_ok=True)
     os.makedirs(os.path.join(HERE, "figures"), exist_ok=True)
-    tag = "_quick" if QUICK else ""
+    tag ="_quick" if QUICK else ""
     json.dump(out, open(os.path.join(HERE, "results", f"pinn_servo{tag}.json"), "w"), indent=1)
     open(os.path.join(HERE, "results", f"pinn_servo{tag}_summary.txt"), "w", encoding="utf-8").write("\n".join(lines) + "\n")
 

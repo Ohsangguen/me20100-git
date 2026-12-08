@@ -112,6 +112,10 @@ class TrackerConfig:
             raise ValueError("camera_fps > 0, latency >= 0 and 0 <= detect_prob <= 1 required")
         if self.max_accel is not None and self.max_accel <= 0:
             raise ValueError("max_accel must be positive or None")
+        if self.max_velocity is not None and self.max_velocity <= 0:
+            raise ValueError("max_velocity must be positive or None")
+        if min(self.noise_std, self.pixel_noise, self.size_noise) < 0 or not 0 <= self.dropout <= 1:
+            raise ValueError("noise levels must be non-negative and 0 <= dropout <= 1")
 
     @property
     def prediction_horizon(self):
