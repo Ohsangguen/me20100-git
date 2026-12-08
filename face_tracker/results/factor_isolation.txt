@@ -12,3 +12,5 @@ latency 0.1 s                                     7/9             2.29 deg
 latency 0                                         9/9             1.22 deg
 estimator: second order (acceleration)            0/9             6.24 deg
 estimator: velocity window 0.5 s                  1/9             5.35 deg
+
+total wall time 83 s (81 runs, one process)

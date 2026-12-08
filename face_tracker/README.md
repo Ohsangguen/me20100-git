@@ -31,7 +31,7 @@ python main.py benchmark --n 100 --seed 2026 --real --taus 0.08 --rates 30 --lat
 python main.py benchmark --n 100 --seed 2026 --real --taus 0.08 0.2 --rates 30 --latencies 0.1 0.3 --min-duration 10 --out results/benchmark_real_tau_seed2026.csv
 
 python main.py identify --session data/real_sessions/track_20261103_014608.csv            # PINN으로 서보 시정수 식별 (PyTorch 필요, 약 1분)
-python pinn_experiments.py                         # PINN 실험 4종 → results/pinn_servo_summary.txt, figures/pinn_*.png (CPU 약 35~40분)
+python pinn_experiments.py                         # PINN 실험 4종 → results/pinn_servo_summary.txt, figures/pinn_*.png (Colab CPU 약 15분)
 python tau_study.py                                # 식별된 τ를 제어기에 넣었을 때의 추적 정확도 → results/tau_study_summary.txt
 python factor_isolation.py                         # 실측 설정에서 한 요인씩 이상화 → results/factor_isolation.txt
 python main.py track --trajectory lateral --speed 1.0 --strategy predictive --tau 0.2 --tau-model 0.08   # 식별 전 가정: FAIL
@@ -69,7 +69,7 @@ python make_figures.py                             # figures/ 의 예시 그림 
 | `visualize.py`, `make_figures.py` | 오차·카메라 뷰·관절 그래프, 3D 애니메이션(GIF); 예시 그림과 구조도(`figures/architecture.png`) 일괄 생성 |
 | `web/` | 브라우저 대화형 시뮬레이터: `face_tracker_sim.html`(3D 팔·카메라 화면·그래프·관절 바, 마우스로 얼굴 끌기, CSV 파일 입력, oracle/camera 전환), `engine.js`(Python 엔진의 JS 포팅), `engine_cli.js`(node용, 테스트에서 사용) |
 | `main.py` | CLI (`fk`, `point`, `track`, `benchmark`, `identify`) |
-| `tests/` | `test_kinematics.py`(단위 27), `test_ik.py`(단위 14), `test_trajectories.py`(단위 12), `test_perception.py`(단위 12), `test_pinn_servo.py`(단위 11, PyTorch 없으면 4개 건너뜀), `test_tracker.py`(통합 18), `test_camera_tracking.py`(통합 13), `test_system.py`(시스템 7), `test_grader_files.py`(시스템 8), `test_web_engine.py`(JS 엔진 = Python 엔진 14, node 필요) |
+| `tests/` | `test_kinematics.py`(단위 27), `test_ik.py`(단위 14), `test_trajectories.py`(단위 12), `test_perception.py`(단위 12), `test_pinn_servo.py`(단위 11, PyTorch 없으면 4개 건너뜀), `test_tracker.py`(통합 18), `test_camera_tracking.py`(통합 13), `test_system.py`(시스템 14), `test_grader_files.py`(시스템 8), `test_web_engine.py`(JS 엔진 = Python 엔진 14, node 필요) |
 | `mutation_check.py` | 변이 검사 (24종) |
 | `data/`, `results/`, `figures/` | 로봇 파라미터·예시 궤적(`face_example.csv`, 뒤에서 걸어 들어오는 `face_from_behind.csv`), 실물 팔 세션 기록(`real_sessions/`, 열 t, pan_cmd, pan_present 등), 결과 CSV와 요약, 그림과 애니메이션(`figures/README_figures.txt`에 각 그림의 명령과 출력) |
 
@@ -90,7 +90,7 @@ URL 매개변수로 설정을 지정할 수 있다: `face_tracker_sim.html?kind=
 | 합성 데이터(참 τ 0.10 / 0.20 / 0.30 s) | 0.0995 / 0.2003 / 0.2995 s |
 | 실물 세션 3개 | 0.244 / 0.187 / 0.176 s, 평균 **0.20 s** (최소제곱 0.245 / 0.195 / 0.175 s와 일치) |
 | 희소 데이터(8개 중 1개), 빠진 지점 오차 | NN 11.6° / 4.3° / 2.6° → PINN 0.47° / 1.01° / 0.13° |
-| 제어기에 반영했을 때(oracle, 궤적 100개) | 성공 54 % → 87 %, 안정 후 오차 3.99° → 1.60° |
+| 제어기에 반영했을 때(oracle, 궤적 100개) | 성공 54 % → 87 %, 안정 후 오차 3.99° → 1.65° |
 
 자세한 내용은 `REPORT.pdf` 6절, 수치는 `results/pinn_servo_summary.txt`와 `results/tau_study_summary.txt`.
 

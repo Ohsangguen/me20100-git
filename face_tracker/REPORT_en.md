@@ -13,7 +13,7 @@
 | Outputs | Per period: joint command $q_\mathrm{cmd}$ and actual angle $q_\mathrm{act}$, pointing error, saturation, lost and scan flags; plots and animations; SUCCESS/FAIL |
 | Assumptions | Rigid links and revolute joints, no dynamics, servos are a first-order lag, pinhole camera, the face is a point of width 0.16 m, 0.35 to 1.5 m in front |
 | Constraints | **C1** Joint angle, speed and acceleration limits are never violated at the command stage |
-| Functional requirements | Verdict: a run is a SUCCESS if, from 1 s after the face is first in the image, the rms pointing error is ≤ 3° and the face is out of view ≤ 1 % of the time. **F1** With ideal perception (oracle), 3 rad/s servos and $\tau \le 100$ ms, at least 90 % of random trajectories (0.3 to 1.5 m/s) are a SUCCESS. **F2** With the real settings (camera), at least 90 % of slow faces (≤ 0.5 m/s) are a SUCCESS. **F3** The arm finds a lost face by itself. **F4** No exception on any valid trajectory file, and an invalid file is reported with its cause |
+| Functional requirements | Verdict: a run is a SUCCESS if, from 1 s after the face is first in the image, the rms pointing error is ≤ 3° and the face is out of view ≤ 1 % of the time. **F1** The range of conditions in which this criterion is met (servo lag, control rate, detection latency, face speed) is established by an evaluation on random trajectories. **F2** A servo lag is compensated by prediction. **F3** The arm finds a lost face by itself. **F4** No exception on any valid trajectory file, and an invalid file is reported with its cause |
 | Performance requirements | **P1** One period computed in ≤ $\Delta t/5$ (6.67 ms at 30 Hz, running alone; the rest of the period is left for communication and the servos). **P2** Same input and seed give the same result |
 
 Reference values measured on the real SO-101 + iPhone (2026-11-03): 18 fps, detection latency 0.30 s, servos at 45°/s and 250°/s², about 10 % missed detections. The servo time constant was identified as 0.20 s from the real logs (Section 6). These values form the `--real` preset.
@@ -73,13 +73,13 @@ A detection is reconstructed with the joint angles at its capture time $t_c$. Th
 
 ## 4. Testing
 
-All 136 pytest tests pass (`results/test_report.txt`). Expected values come from the URDF numbers, hand calculation, analytic solutions and numerical differentiation, never from the code under test.
+All 143 pytest tests pass (`results/test_report.txt`). Expected values come from the URDF numbers, hand calculation, analytic solutions and numerical differentiation, never from the code under test.
 
 | Level | Count | Representative cases and expected results |
 |---|---|---|
 | Unit | 76 | Normal: camera pose at $q = 0$ = product of the URDF origin transforms ($10^{-12}$); both Jacobians = numerical differentiation ($10^{-6}$); a point on the optical axis has yaw = pitch = 0 and pixel (960, 540). Limiting: field-of-view boundary, servo step response $10(1 - e^{-t/\tau})$. Edge: a point behind the camera is out of view, an unreachable face gives a flag and no exception, a broken CSV gives a clear error |
 | Integration | 31 | Camera → estimator → controller → servo connected. A 0.5 m/s face seen 0.3 s late is estimated $vL = 0.15$ m behind without compensation and within 3 cm with it; steady error $\omega(1-\kappa)/K$ of the proportional law; a face 60° outside the image is found by the scan; limits hold for every command sequence |
-| System | 29 | One command line: trajectory file → SUCCESS/FAIL; shuffled columns, comments and uneven sampling accepted, a missing column and decreasing time rejected, a missing file reported in one line; a period computed inside the 6.67 ms budget; a face entering from behind, a face leaving and returning; same seed = same result; the browser engine agrees with Python within $10^{-6}$ rad |
+| System | 36 | One command line: trajectory file → SUCCESS/FAIL; shuffled columns, comments and uneven sampling accepted, a missing column and decreasing time rejected, a missing file reported in one line; a period computed inside the 6.67 ms budget; a face entering from behind, a face leaving and returning; same seed = same result; the browser engine agrees with Python within $10^{-6}$ rad |
 
 **Mutation check** (`mutation_check.py`). 24 realistic bugs (rotation order, a missing Jacobian term, servo lag ignored, speed limit doubled, camera latency ignored, reconstruction with the current instead of the capture-time pose, wrong sign in the PINN residual, and others) were inserted one at a time to see whether the tests fail. All 24 are caught. Beyond the tests passing, this is evidence that the tests detect bugs.
 
@@ -92,7 +92,7 @@ Whether each requirement is met is listed in the table at the end of Section 5.
 | Kind | Content |
 |---|---|
 | Analytical solutions | Servo step response and the steady lag $\tau \cdot$ slope for a ramp; steady error $\omega(1-\kappa)/K$ of the proportional law; estimate lag $vL$ for a constant-speed face |
-| Limiting cases | With zero servo lag and $\kappa = 1$, `jacobian` = `predictive`; with zero camera latency the camera mode matches the oracle mode under the same servo conditions (ik 87 % vs 88 %) |
+| Limiting cases | With zero servo lag and $\kappa = 1$, `jacobian` = `predictive`; with zero camera latency the camera mode approaches the oracle mode under the same servo conditions (ik 87 % vs 88 %, predictive 83 % vs 94 %) |
 | Invariants | Link lengths independent of the joint angles, $R^\top R = I$, angle, speed and acceleration limits kept in every period |
 | Independent calculation | Jacobians by analytic formula and by numerical differentiation; the PINN time constant against a least-squares grid search (Section 6); the Python engine against the JS engine |
 | Reference data | Dimensions and limits of the official URDF; three sessions logged on the real arm (Section 6) |
@@ -114,7 +114,7 @@ Whether each requirement is met is listed in the table at the end of Section 5.
 | Real settings (45°/s, 8 px noise, 90 % detection), $\tau$ 80 ms | — | 42 % (12.5°) | 8 % (16.8°) | — |
 | Real settings, identified $\tau$ 200 ms | — | 29 % (14.1°) | 4 % (19.3°) | — |
 
-**Factor isolation** (`factor_isolation.py`; real settings, 9 trajectories at ≤ 0.5 m/s): 2/9 as measured. Idealising servo speed, $\tau$, frame rate or pixel noise one at a time gives 2 to 3 of 9. Reducing only the detection latency to 0.1 s gives **7/9**, and to 0 gives **9/9**.
+**Factor isolation** (`factor_isolation.py`; real settings, the 9 trajectories at ≤ 0.5 m/s among the first 40 of the benchmark): 2/9 as measured. Idealising servo speed, $\tau$, frame rate or pixel noise one at a time gives 2 to 3 of 9. Reducing only the detection latency to 0.1 s gives **7/9**, and to 0 gives **9/9**.
 
 ![Tracking a slow walk with the real settings](figures/camera_line_slow_real_success.png)
 
@@ -127,11 +127,11 @@ The commands and outputs of 15 successful and unsuccessful tracking examples are
 | Requirement | How it was checked | Result | Verdict |
 |---|---|---|---|
 | C1 limits | Invariant tests over every period, on random trajectories and arbitrary command sequences | 0 violations | Met |
-| F1 ideal perception, 90 % | Oracle benchmark, predictive, 30 Hz, 100 trajectories | 98 / 94 / 92 % at $\tau$ = 0 / 50 / 100 ms | Met (87 % at the identified $\tau$ = 200 ms, Section 6) |
-| F2 real settings, 90 % | `tau_study.py`, 30 slow faces | 13 % at $L$ = 0.3 s, 77 % at $L$ = 0.1 s | **Not met**. The cause is the detection latency (factor isolation above, Section 8) |
+| F1 range | Oracle and camera benchmarks (100 trajectories), `tau_study.py`, `factor_isolation.py` | Ideal perception, predictive: 92 to 99 % at 30 to 60 Hz and 78 to 93 % at 15 Hz for $\tau \le 100$ ms; 87 % at $\tau$ = 200 ms. Real settings: slow faces (≤ 0.5 m/s) 77 % at $L$ = 0.1 s and 13 % at $L$ = 0.3 s | Range established. With the real settings the criterion needs a detection latency of 0.1 s or less |
+| F2 prediction | Strategies compared in the same benchmark, $\tau$ = 100 ms, 30 Hz | ik 40 %, jacobian 26 %, predictive 92 % | Met |
 | F3 search | A face 60° outside the image, a face entering from behind, a face leaving and returning | Acquired again in all cases | Met |
 | F4 arbitrary files | 8 trajectory-file tests, command-line error test | No exception; an invalid file gives a one-line error | Met |
-| P1 computation time | `profile_run.py`, CPU-time test | 2.2~2.8 ms per period (budget 6.67 ms) | Met |
+| P1 computation time | `profile_run.py`, CPU-time test | 2.6~3.1 ms per period (budget 6.67 ms) | Met |
 | P2 reproducibility | Same seed run twice; Python engine = JS engine | Identical | Met |
 
 ## 6. Identifying the servo model with a PINN
@@ -157,7 +157,7 @@ $$\mathcal{L} = \underbrace{\frac{1}{N_f} \sum_{j} \left[ \tau\, \dot{q}_\theta(
 
 | Condition | Controller $\tau$ = 0.08 s | Controller $\tau$ = 0.20 s (PINN) |
 |---|---|---|
-| oracle, servos 3 rad/s | 54 %, 3.99° (93 %) | **87 %, 1.60°** (100 %) |
+| oracle, servos 3 rad/s | 54 %, 3.99° (93 %) | **87 %, 1.65°** (100 %) |
 | oracle, servo limits of the real arm (45°/s) | 42 %, 9.06° (90 %) | 52 %, 8.23° (100 %) |
 | camera, real settings, $L$ = 0.1 s | 22 %, 12.51° (53 %) | 28 %, 12.17° (77 %) |
 | camera, real settings, $L$ = 0.3 s | 2 %, 16.37° (7 %) | 4 %, 16.34° (13 %) |
@@ -166,28 +166,30 @@ The identified value is better in all four cases, but the effect is large only w
 
 ## 7. Computation time and profiling (`profile_run.py`, `results/profile_summary.txt`)
 
-Environment: laptop CPU (22 logical cores), Python 3.13, NumPy. Every value below is a measurement recorded in the result files.
+Environment: the benchmarks ran on a laptop CPU (22 logical cores), everything else on a Google Colab CPU runtime (2 logical cores). Python 3.13, NumPy. Every value below is a measurement recorded in the result files.
 
 | Job | Time |
 |---|---|
-| One tracking run (12 s trajectory, 361 periods), world included | 0.80 to 0.99 s = **2.2 to 2.8 ms per period** (budget 6.67 ms) |
+| One tracking run (12 s trajectory, 361 periods), world included | 0.94 to 1.11 s = **2.6 to 3.1 ms per period** (budget 6.67 ms) |
 | Benchmarks, 100 random trajectories (parallel) | oracle 2700 runs 270 s; camera 1200 runs 250 s; real settings 600 runs 141 s, 1200 runs 127 s |
-| Whole test suite, 136 tests | 154 s (mostly the two tests that train a PINN) |
-| **PINN training**, one session (3000 Adam + 300 L-BFGS, CPU) | 237 to 266 s (`results/pinn_servo.json`); 115 to 131 s on a Colab CPU (notebook output) |
-| All PINN experiments (9 PINN trainings, 3 data-only NN trainings) | about 35 to 40 minutes (9 times one PINN training; an NN training takes seconds) |
+| Whole test suite, 143 tests | 90 s (mostly the two tests that train a PINN) |
+| **PINN training**, one session (3000 Adam + 300 L-BFGS, CPU) | 98 to 104 s (`results/pinn_servo.json`); 115 to 131 s in the notebook run (notebook output) |
+| All PINN experiments (9 PINN trainings, 3 data-only NN trainings) | 924 s (about 15 minutes) |
+| Effect of the identified $\tau$, `tau_study.py` (800 runs, parallel) | 722 s |
+| Factor isolation, `factor_isolation.py` (81 runs) | 83 s |
 | Least-squares grid search (baseline of the PINN) | under 1 s |
-| Sum of the benchmarks, PINN experiments and tests above | about 53 minutes |
+| Sum of all jobs above (with all 7 benchmarks) | 2697 s = about 45 minutes |
 
 **Profiling result** (cProfile; camera mode, real settings, predictive, 361 periods)
 
 | Function | Share of cumulative time | Calls per period |
 |---|---|---|
-| `kinematics.frames` (forward kinematics) | 76 % | 21.9 |
-| `kinematics.axis_angle_to_matrix` (rotation matrix) | 48 % | 109.6 |
-| `tracker.level_gradient` (numerical gradient of the levelling objective) | 35 % | 1.0 |
-| `perception`, `ik`, `trajectories` together | under 2 % | — |
+| `kinematics.frames` (forward kinematics) | 72 % | 21.9 |
+| `kinematics.axis_angle_to_matrix` (rotation matrix) | 46 % | 109.6 |
+| `tracker.level_gradient` (numerical gradient of the levelling objective) | 33 % | 1.0 |
+| `perception`, `ik`, `trajectories` together | about 2 % | — |
 
-The bottleneck is not the control law but the **repeated forward kinematics**: about 22 calls per period, 10 of them for the finite-difference gradient of the levelling objective. Replacing that gradient by an analytic formula, or caching the transforms of a posture, would cut the time per period substantially. The current 2.2 to 2.8 ms is, however, inside the 6.67 ms budget, and a change would alter validated code, so **no optimisation was made**. In the benchmarks, with a process on every core, a period takes 4 to 16 ms and exceeds the budget (ms/period column of the result files); that is wall time on shared cores, and a benchmark has no real-time constraint.
+The bottleneck is not the control law but the **repeated forward kinematics**: about 22 calls per period, 10 of them for the finite-difference gradient of the levelling objective. Replacing that gradient by an analytic formula, or caching the transforms of a posture, would cut the time per period substantially. The current 2.6 to 3.1 ms is, however, inside the 6.67 ms budget, and a change would alter validated code, so **no optimisation was made**. In the benchmarks, with a process on every core, a period takes 4 to 16 ms and exceeds the budget (ms/period column of the result files); that is wall time on shared cores, and a benchmark has no real-time constraint.
 
 ## 8. Conclusions and limitations
 

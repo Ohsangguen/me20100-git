@@ -5,11 +5,11 @@ the face is first in view, mean over trajectories.  'paired' = trajectories on w
 case                                      controller tau  success  settled rms   median    slow faces (<= 0.5 m/s)
 oracle, servo limits of the real arm     0.08 s (assumed)      42%       9.06°    4.08°           90% (1.98°, n=30)
 oracle, servo limits of the real arm       0.20 s (PINN)      52%       8.23°    2.66°          100% (0.81°, n=30)
-                                         paired: better on 75 of 100, mean reduction +0.83°
+                                         paired: better on 75 of 100, mean reduction +0.84°
 
 oracle, fast servos (3 rad/s)            0.08 s (assumed)      54%       3.99°    2.78°           93% (1.92°, n=30)
-oracle, fast servos (3 rad/s)              0.20 s (PINN)      87%       1.60°    0.84°          100% (0.40°, n=30)
-                                         paired: better on 97 of 100, mean reduction +2.39°
+oracle, fast servos (3 rad/s)              0.20 s (PINN)      87%       1.65°    0.84°          100% (0.40°, n=30)
+                                         paired: better on 97 of 100, mean reduction +2.34°
 
 camera, real settings, latency 0.1 s     0.08 s (assumed)      22%      12.51°    6.35°           53% (3.06°, n=30)
 camera, real settings, latency 0.1 s       0.20 s (PINN)      28%      12.17°    6.03°           77% (2.36°, n=30)
@@ -19,3 +19,4 @@ camera, real settings, latency 0.3 s     0.08 s (assumed)       2%      16.37° 
 camera, real settings, latency 0.3 s       0.20 s (PINN)       4%      16.34°    9.97°           13% (5.09°, n=30)
                                          paired: better on 52 of 100, mean reduction +0.03°
 
+total wall time 722 s (800 runs in parallel processes)

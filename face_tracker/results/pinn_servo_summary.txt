@@ -15,11 +15,13 @@
    session   given / withheld   linear interp. [deg]   NN rms [deg]   PINN rms [deg]   PINN tau [s]
    014406      30 /  206               0.69            11.58           0.47        0.212
    014608      44 /  303               1.34             4.31           1.01        0.171
-   014804      48 /  329               0.13             2.64           0.13        0.178
+   014804      48 /  329               0.13             2.64           0.13        0.177
 
 4. Cross-validation on whole sessions: servo ODE simulated from the logged commands; rms error against
    the measured angle [deg].  'other sessions' = mean PINN tau of the two sessions not being tested
    session   duration [s]   no model (q = u)   tau = 0.08 s (assumed)   tau from other sessions
    014406           62             0.93                 0.63             0.36  (tau 0.181 s)
    014608           52             3.03                 1.90             1.07  (tau 0.210 s)
-   014804           89             0.68                 0.42             0.22  (tau 0.216 s)
+   014804           89             0.68                 0.42             0.22  (tau 0.215 s)
+
+total wall time 924 s (12 trainings on a CPU: 9 PINN, 3 data-only NN)
