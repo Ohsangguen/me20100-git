@@ -6,6 +6,7 @@ pinn_experiments.py.
 """
 
 import contextlib
+import csv
 import io
 import os
 
@@ -86,11 +87,66 @@ def architecture(path):
     plt.close(fig)
 
 
+def _rate(rows, key, **where):
+    cell = [float(r[key]) for r in rows if all(float(r[k]) == v if not isinstance(v, str) else r[k] == v for k, v in where.items())]
+    return 100.0 * sum(cell) / len(cell)
+
+
+def benchmark_figure(path, oracle="results/benchmark_seed2026.csv", camera="results/benchmark_camera_seed2026.csv"):
+    """The two benchmark tables as one figure, drawn from the result files."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    with open(oracle, newline="", encoding="utf-8") as f:
+        a = list(csv.DictReader(f))
+    with open(camera, newline="", encoding="utf-8") as f:
+        b = list(csv.DictReader(f))
+    colors = {"ik": "#4477AA", "jacobian": "#CC6677", "predictive": "#228833"}
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9.0, 3.2))
+    taus = sorted({float(r["servo_tau"]) for r in a})
+    rates = sorted({float(r["rate"]) for r in a})
+    for s, c in colors.items():
+        for rate, style, marker in zip(rates, (":", "--", "-"), ("o", "s", "^")):
+            ax1.plot([1000 * t for t in taus], [_rate(a, "success", strategy=s, servo_tau=t, rate=rate) for t in taus],
+                     style, color=c, marker=marker, ms=4, lw=1.4, label=f"{s}, {rate:.0f} Hz")
+    ax1.set_xlabel("servo time constant [ms]")
+    ax1.set_ylabel("success rate [%]")
+    ax1.set_xticks([1000 * t for t in taus])
+    ax1.set_ylim(0, 105)
+    ax1.set_title("ideal perception (oracle)", fontsize=10)
+    ax1.legend(fontsize=6.5, ncol=3, loc="lower left", frameon=False)
+    lats = sorted({float(r["latency"]) for r in b})
+    x = range(len(lats))
+    ok = [_rate(b, "success", strategy="predictive", latency=v) for v in lats]
+    moving = [_rate(b, "success_moving", strategy="predictive", latency=v) for v in lats]
+    view = [_rate(b, "in_view", strategy="predictive", latency=v) for v in lats]
+    w = 0.27
+    for k, (vals, label, c) in enumerate(((ok, "success (rms <= 3 deg)", "#228833"), (moving, "success, moving part only", "#99CC99"),
+                                          (view, "kept in view", "#BBBBBB"))):
+        bars = ax2.bar([i + (k - 1) * w for i in x], vals, w, label=label, color=c)
+        for bar, v in zip(bars, vals):
+            ax2.text(bar.get_x() + 0.5 * w, v + 1.5, f"{v:.0f}", ha="center", fontsize=7)
+    ax2.set_xticks(list(x), [f"{1000 * v:.0f}" for v in lats])
+    ax2.set_xlabel("detection latency [ms]")
+    ax2.set_ylabel("share of 100 trajectories [%]")
+    ax2.set_ylim(0, 112)
+    ax2.set_title("camera perception, predictive, 18 fps", fontsize=10)
+    ax2.legend(fontsize=7, frameon=False, loc="upper right")
+    for ax in (ax1, ax2):
+        ax.spines[["top", "right"]].set_visible(False)
+        ax.grid(axis="y", lw=0.4, alpha=0.5)
+    fig.tight_layout()
+    fig.savefig(path, dpi=170)
+    plt.close(fig)
+
+
 if __name__ == "__main__":
     here = os.path.dirname(os.path.abspath(__file__))
     os.chdir(here)
     os.makedirs("figures", exist_ok=True)
     architecture("figures/architecture.png")
+    benchmark_figure("figures/benchmark_overview.png")
     log = []
     for name, args in RUNS.items():
         buf = io.StringIO()

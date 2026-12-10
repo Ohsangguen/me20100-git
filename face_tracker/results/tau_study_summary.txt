@@ -4,20 +4,20 @@ the face is first in view, mean over trajectories.  'paired' = trajectories on w
 in view = runs in which the face stays in the image (out of view <= 1 %), whatever the pointing error.
 
 case                                      controller tau  success  in view  settled rms   median    slow faces (<= 0.5 m/s): success, in view
-oracle, servo limits of the real arm     0.08 s (assumed)      42%      72%       9.07°    4.08°           90%, 100% (1.98°, n=30)
-oracle, servo limits of the real arm       0.20 s (PINN)      52%      74%       8.23°    2.66°          100%, 100% (0.81°, n=30)
-                                         paired: better on 75 of 100, mean reduction +0.84°
+oracle, servo limits of the real arm     0.08 s (assumed)      38%      77%       9.10°    3.93°           68%, 95% (4.23°, n=37)
+oracle, servo limits of the real arm       0.20 s (PINN)      51%      78%       8.34°    2.84°           89%, 97% (2.94°, n=37)
+                                         paired: better on 76 of 100, mean reduction +0.77°
 
-oracle, fast servos (3 rad/s)            0.08 s (assumed)      54%      95%       3.87°    2.78°           93%, 100% (1.92°, n=30)
-oracle, fast servos (3 rad/s)              0.20 s (PINN)      87%      99%       1.63°    0.84°          100%, 100% (0.40°, n=30)
-                                         paired: better on 97 of 100, mean reduction +2.24°
+oracle, fast servos (3 rad/s)            0.08 s (assumed)      56%      97%       4.36°    2.53°           70%, 97% (3.73°, n=37)
+oracle, fast servos (3 rad/s)              0.20 s (PINN)      92%      97%       2.15°    0.81°           97%, 97% (1.98°, n=37)
+                                         paired: better on 98 of 100, mean reduction +2.21°
 
-camera, real settings, latency 0.1 s     0.08 s (assumed)      22%      66%      12.51°    6.35°           53%, 100% (3.06°, n=30)
-camera, real settings, latency 0.1 s       0.20 s (PINN)      28%      66%      12.17°    6.03°           77%, 100% (2.36°, n=30)
-                                         paired: better on 59 of 100, mean reduction +0.34°
+camera, real settings, latency 0.1 s     0.08 s (assumed)      22%      72%      12.93°    6.42°           51%, 95% (7.72°, n=37)
+camera, real settings, latency 0.1 s       0.20 s (PINN)      27%      71%      12.61°    6.33°           68%, 92% (7.27°, n=37)
+                                         paired: better on 54 of 100, mean reduction +0.32°
 
-camera, real settings, latency 0.3 s     0.08 s (assumed)       2%      60%      16.37°   10.51°            7%, 100% (5.44°, n=30)
-camera, real settings, latency 0.3 s       0.20 s (PINN)       4%      61%      16.34°    9.97°           13%, 100% (5.09°, n=30)
-                                         paired: better on 52 of 100, mean reduction +0.03°
+camera, real settings, latency 0.3 s     0.08 s (assumed)       9%      64%      16.30°   10.62°           19%, 89% (9.49°, n=37)
+camera, real settings, latency 0.3 s       0.20 s (PINN)      13%      65%      16.44°   10.46°           30%, 92% (9.08°, n=37)
+                                         paired: better on 52 of 100, mean reduction -0.14°
 
-total wall time 138 s (800 runs in parallel processes)
+total wall time 99 s (800 runs in parallel processes)
