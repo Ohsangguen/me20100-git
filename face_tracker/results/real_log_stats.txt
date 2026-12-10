@@ -1,0 +1,22 @@
+Real-arm session logs (data/real_sessions): what was recorded on the SO-101 with the phone camera
+  image error as an angle: pinhole camera with the simulated field of view (70 x 55 deg); the field of view of the phone was not measured
+  tracked time: share of the session in which consecutive detections are at most 0.5 s apart
+  the logs hold no ground-truth face position, so they give the image error, not the face motion
+
+  session                       length  log rate  detections  gap med  gap p90  tracked
+  track_20261103_014406.csv      62.1s    13.7Hz   417 (49 %)   0.107s   0.275s      93%
+  track_20261103_014608.csv      51.5s    16.6Hz   298 (35 %)   0.098s   0.241s      72%
+  track_20261103_014804.csv      88.9s    17.8Hz   278 (18 %)   0.091s   0.227s      36%
+
+  session                        rms x   rms y  rms angle   median  within 3 deg   (while the face is detected)
+  track_20261103_014406.csv      0.099   0.132    10.8deg   6.5deg           14%
+  track_20261103_014608.csv      0.119   0.144    12.3deg   5.5deg           34%
+  track_20261103_014804.csv      0.074   0.050     6.6deg   3.3deg           42%
+
+  session                      joint   cmd speed p99      max  measured p99      max    range   [deg/s, deg]
+  track_20261103_014406.csv    pan              23.4     32.3          26.0     47.7     53.5
+  track_20261103_014406.csv    wrist           100.3    165.4          53.5     73.5     27.3
+  track_20261103_014608.csv    pan              71.9     90.0          90.0    188.0     51.2
+  track_20261103_014608.csv    wrist            69.9    125.7          95.6    153.7     29.6
+  track_20261103_014804.csv    pan              20.0     60.0          22.0     68.7     22.0
+  track_20261103_014804.csv    wrist            55.8    130.3          31.4     60.3     15.0
