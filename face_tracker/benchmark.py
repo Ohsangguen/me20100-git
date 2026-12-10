@@ -32,15 +32,26 @@ def _mean(values):
     return statistics.mean(vals) if vals else float("nan")
 
 
+def case_rng(seed, k):
+    """Random generator of trajectory k of a benchmark seed.  Seeded with
+    the pair (seed, k), so two seeds share no trajectory (seed + k would
+    make seed 2027 repeat 99 of the 100 trajectories of seed 2026)."""
+    return np.random.default_rng([seed, k])
+
+
+def case_seed(seed, k):
+    """An integer seed for the noise generators of run k, independent between benchmark seeds."""
+    return int(np.random.SeedSequence([seed, k]).generate_state(1)[0])
+
+
 def _one(task):
     k, seed, strategy, tau, rate, noise, dropout, perception, latency, fps, real, min_duration, start_in_view = task
-    rng = np.random.default_rng(seed + k)
-    tr = extend(random_trajectory(rng), min_duration)
+    tr = extend(random_trajectory(case_rng(seed, k)), min_duration)
     q0 = None
     if start_in_view:                      # the operator pointed the camera at the person before starting
         robot = Robot()
         q0 = solve_pointing(robot, robot.mid(), tr.position(0.0)).q
-    kw = dict(strategy=strategy, dt=1.0 / rate, servo_tau=tau, noise_std=noise, dropout=dropout, seed=seed + k,
+    kw = dict(strategy=strategy, dt=1.0 / rate, servo_tau=tau, noise_std=noise, dropout=dropout, seed=case_seed(seed, k),
               perception=perception)
     if perception == "camera":
         kw.update(latency=latency, camera_fps=fps)
@@ -52,7 +63,8 @@ def _one(task):
                 strategy=strategy, servo_tau=tau, rate=rate, noise_std=noise, dropout=dropout,
                 perception=perception, latency=latency, fps=fps,
                 **{key: round(v, 4) if isinstance(v, float) else v for key, v in m.items()},
-                success=int(res.success()), in_view=int(res.kept_in_view()))
+                success=int(res.success()), in_view=int(res.kept_in_view()),
+                success_moving=int(res.success_moving(tr.params.get("hold_before", 0.0))))
 
 
 def run_benchmark(n=200, seed=2026, strategies=("ik", "jacobian", "predictive"), taus=(0.0, 0.05, 0.1),
@@ -89,7 +101,9 @@ def run_benchmark(n=200, seed=2026, strategies=("ik", "jacobian", "predictive"),
              f"  success = one second after the face is first in view: out of view <= {100 * SUCCESS_OUT_OF_VIEW:.0f} % "
              f"and rms error <= {SUCCESS_ERROR_DEG} deg (evaluation window of at least {MIN_WINDOW:.0f} s)",
              "  in view = the weaker goal: out of view <= 1 % in the same window, whatever the pointing error",
-             "", f"  {'strategy':11s} {'tau [ms]':>8s} {'rate [Hz]':>9s} {'lat [ms]':>8s} {'fps':>5s} {'success':>8s} {'in view':>8s} "
+             "  moving  = the success verdict on the moving part only: the window starts no earlier than the end of the",
+             "            stand-still phase put in front of a short trajectory (window of at least 0.5 s)",
+             "", f"  {'strategy':11s} {'tau [ms]':>8s} {'rate [Hz]':>9s} {'lat [ms]':>8s} {'fps':>5s} {'success':>8s} {'moving':>8s} {'in view':>8s} "
              f"{'rms err':>8s} {'settled':>8s} {'max err':>8s} {'out of view*':>12s} {'saturated':>10s} "
              f"{'acquire':>8s} {'ms/period':>10s}"]
     for s, tau, rate, lat, f in itertools.product(strategies, taus, rates, latencies, fps):
@@ -97,6 +111,7 @@ def run_benchmark(n=200, seed=2026, strategies=("ik", "jacobian", "predictive"),
                 and r["latency"] == lat and r["fps"] == f]
         lines.append(f"  {s:11s} {1000 * tau:8.0f} {rate:9d} {1000 * lat:8.0f} {f:5.0f} "
                      f"{100 * _mean(r['success'] for r in cell):7.1f}% "
+                     f"{100 * _mean(r['success_moving'] for r in cell):7.1f}% "
                      f"{100 * _mean(r['in_view'] for r in cell):7.1f}% "
                      f"{_mean(r['rms_error_deg'] for r in cell):8.2f} "
                      f"{_mean(r['settled_error_deg'] for r in cell):8.2f} "

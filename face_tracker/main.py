@@ -132,10 +132,14 @@ def cmd_track(args):
         line2 += (f", camera {cfg.camera_fps:g} fps, latency {1000 * cfg.latency:.0f} ms, "
                   f"detections in {100 * m['detected']:.0f} % of periods")
     print(line2 + f", {m['compute_ms']:.2f} ms per period")
-    print(f"acquired at {m['acquire_time']:.2f} s, locked (< 3 deg) at {m['lock_time']:.2f} s, "
+    at = lambda v: "never" if math.isnan(v) else f"at {v:.2f} s"
+    print(f"acquired {at(m['acquire_time'])}, locked (< 3 deg) {at(m['lock_time'])}, "
           f"face lost {100 * m['lost']:.1f} % of the time")
+    judged = m["eval_window"] > 0        # with an empty evaluation window there is nothing to report
+    settled = f"{m['settled_error_deg']:.2f} deg" if judged else "n/a"
+    outside = f"{100 * m['settled_out_of_view']:.1f} %" if judged else "n/a"
     print(f"rms error {m['rms_error_deg']:.2f} deg, max {m['max_error_deg']:.1f} deg, "
-          f"settled {m['settled_error_deg']:.2f} deg, out of view {100 * m['settled_out_of_view']:.1f} %, "
+          f"settled {settled}, out of view {outside}, "
           f"saturated {100 * m['saturated']:.1f} %, joint limit {100 * m['at_limit']:.1f} %")
     print("result: " + ("SUCCESS" if ok else "FAIL")
           + "  (one second after the face was first in view: out of view <= 1 % and rms error <= 3 deg; "

@@ -30,16 +30,16 @@ CASES = {
 def one(task):
     case, tau_model, k, seed = task
     import trajectories as traj
+    from benchmark import case_rng, case_seed
     from ik import solve_pointing
     from kinematics import Robot
     from simulate import run
     from tracker import REAL, TrackerConfig
-    rng = np.random.default_rng(seed + k)
-    tr = traj.extend(traj.random_trajectory(rng), 10.0)
+    tr = traj.extend(traj.random_trajectory(case_rng(seed, k)), 10.0)
     kw = dict(CASES[case])
     if kw.pop("real", False):
         kw = {**{key: v for key, v in REAL.items() if key != "latency"}, **kw}
-    cfg = TrackerConfig(strategy="predictive", dt=1 / 30, seed=seed + k, **{**kw, "servo_tau": TAU_REAL, "tau_model": tau_model})
+    cfg = TrackerConfig(strategy="predictive", dt=1 / 30, seed=case_seed(seed, k), **{**kw, "servo_tau": TAU_REAL, "tau_model": tau_model})
     robot = Robot()
     q0 = solve_pointing(robot, robot.mid(), tr.position(0.0)).q                    # start with the face in view
     res = run(tr, cfg, robot=robot, q0=q0)

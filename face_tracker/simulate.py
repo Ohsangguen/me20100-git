@@ -40,6 +40,7 @@ from tracker import Tracker, TrackerConfig
 
 LOCK_DEG = 3.0
 MIN_WINDOW = 2.0        # s; a shorter evaluation window is too short to judge a run
+MIN_MOVING = 0.5        # s; shortest window for the verdict on the moving part of an extended trajectory
 
 
 @dataclass
@@ -62,11 +63,15 @@ class TrackResult:
     lost: np.ndarray = None       # bool (N,): the controller had no face estimate
     face_est: np.ndarray = None   # controller's estimate (N, 3), nan when none
 
-    def metrics(self, settle_after=1.0):
+    def metrics(self, settle_after=1.0, eval_from=0.0):
+        """eval_from: the evaluation window does not start before this time
+        (used to judge only the moving part of a trajectory that begins with
+        a stand-still phase)."""
         t, e = self.times, self.error_deg
         seen = np.flatnonzero(self.in_view)
         acquire = float(t[seen[0]]) if seen.size else float("nan")
         start = settle_after if not seen.size else max(settle_after, acquire + settle_after)
+        start = max(start, eval_from)
         late = t >= start
         locked = np.flatnonzero(e < LOCK_DEG)
         est_err = np.linalg.norm(self.face_est - self.face, axis=1) if self.face_est is not None else None
@@ -89,12 +94,18 @@ class TrackResult:
             steps=int(len(t)),
         )
 
-    def success(self, settle_after=1.0):
+    def success(self, settle_after=1.0, eval_from=0.0, min_window=MIN_WINDOW):
         """SUCCESS: in the evaluation window (at least MIN_WINDOW long) the
         face is out of view at most 1 % of the time and the rms error is at
         most 3 deg."""
-        m = self.metrics(settle_after)
-        return bool(m["eval_window"] >= MIN_WINDOW and m["settled_out_of_view"] <= 0.01 and m["settled_error_deg"] <= 3.0)
+        m = self.metrics(settle_after, eval_from)
+        return bool(m["eval_window"] >= min_window and m["settled_out_of_view"] <= 0.01 and m["settled_error_deg"] <= 3.0)
+
+    def success_moving(self, motion_start):
+        """The same verdict on the moving part only: the window does not
+        start before motion_start, the end of the stand-still phase that
+        trajectories.extend puts in front of a short trajectory."""
+        return self.success(eval_from=motion_start, min_window=MIN_MOVING)
 
     def kept_in_view(self, settle_after=1.0):
         """The weaker goal: the face stays in the image (out of view at most

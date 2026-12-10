@@ -15,6 +15,7 @@ import time
 
 import numpy as np
 
+from benchmark import case_rng
 from ik import solve_pointing
 from kinematics import Robot
 from simulate import run
@@ -40,7 +41,7 @@ def cases():
     robot = Robot()
     out = []
     for k in range(40):
-        tr = extend(random_trajectory(np.random.default_rng(SEED + k)), 10.0)
+        tr = extend(random_trajectory(case_rng(SEED, k)), 10.0)
         if tr.max_speed() <= MAX_SPEED:
             out.append((tr, solve_pointing(robot, robot.mid(), tr.position(0.0)).q))
     return out

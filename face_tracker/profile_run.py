@@ -43,14 +43,15 @@ def timing_table():
             for strategy in STRATEGIES:
                 kw = dict(REAL) if perception == "camera" else {}
                 cfg = TrackerConfig(strategy=strategy, dt=DT, perception=perception, **kw)
-                best, worst = np.inf, np.inf
+                best, worst, worst_all = np.inf, np.inf, 0.0
                 for _ in range(7):                               # best of 7: other processes only add time
                     t0 = time.perf_counter()
                     res = run(tr, cfg)
                     best = min(best, time.perf_counter() - t0)
-                    worst = min(worst, float(res.compute_ms.max()))
+                    worst = min(worst, float(res.compute_ms.max()))      # slowest period of the quietest run
+                    worst_all = max(worst_all, float(res.compute_ms.max()))  # slowest period of all runs
                 periods = len(res.times)
-                rows.append((name, perception, strategy, tr.duration, periods, best, 1000 * best / periods, worst))
+                rows.append((name, perception, strategy, tr.duration, periods, best, 1000 * best / periods, worst, worst_all))
     return rows
 
 
@@ -105,10 +106,12 @@ def main():
     say = lambda s="": (print(s, flush=True), out.append(s))
     say("1. One tracking run (30 Hz; camera mode = real settings), best of 7.  face_from_behind.csv starts behind")
     say("   the arm: global IK acquisition (oracle) or scan (camera).  Budget: mean period dt/5 = 6.67 ms, worst period dt = 33.3 ms")
-    say("   trajectory            perception  strategy     simulated [s]  periods  wall time [s]  mean period [ms]  worst period [ms]")
-    for name, perception, strategy, dur, periods, wall, ms, worst in timing_table():
-        say(f"   {name:21s} {perception:10s}  {strategy:11s} {dur:12.1f} {periods:8d} {wall:13.2f} {ms:16.2f} {worst:18.2f}  "
-            f"{'ok' if ms < 1000 * DT / 5 and worst < 1000 * DT else 'OVER'}")
+    say("   worst period: the slowest period of a run; 'quietest run' = smallest such value of the 7 runs (interruptions by")
+    say("   other processes removed), 'all runs' = largest of all 7 x periods (interruptions included)")
+    say("   trajectory            perception  strategy     simulated [s]  periods  wall time [s]  mean period [ms]  worst period [ms]: quietest run, all runs")
+    for name, perception, strategy, dur, periods, wall, ms, worst, worst_all in timing_table():
+        say(f"   {name:21s} {perception:10s}  {strategy:11s} {dur:12.1f} {periods:8d} {wall:13.2f} {ms:16.2f} {worst:22.2f} {worst_all:12.2f}  "
+            f"{'ok' if ms < 1000 * DT / 5 and worst_all < 1000 * DT else 'OVER'}")
     total, periods, funcs, modules = profile()
     say()
     say(f"2. cProfile of one run (camera, real settings, predictive): {total:.2f} s under the profiler, {periods} periods")

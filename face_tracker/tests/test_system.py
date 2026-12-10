@@ -18,7 +18,7 @@ from kinematics import Robot                 # noqa: E402
 from main import main                        # noqa: E402
 from simulate import run                     # noqa: E402
 from tracker import TrackerConfig            # noqa: E402
-from trajectories import from_csv, line, random_trajectory  # noqa: E402
+from trajectories import extend, from_csv, line, random_trajectory, static  # noqa: E402
 
 
 def test_requirement_walking_person_is_tracked(capsys):
@@ -55,6 +55,47 @@ def test_requirement_one_period_fits_the_computation_budget():
                 periods = len(run(tr, cfg).times)
                 best = min(best, 1000 * (time.process_time() - t0) / periods)
             assert best < 1000 * cfg.dt / 5
+
+
+def test_benchmark_seeds_share_no_trajectory():
+    """Two benchmark seeds draw disjoint trajectory sets (seed + k made them overlap)."""
+    from benchmark import case_rng, case_seed
+    a = {round(float(case_rng(2026, k).random()), 12) for k in range(100)}
+    b = {round(float(case_rng(2027, k).random()), 12) for k in range(100)}
+    assert len(a) == 100 and not a & b
+    assert case_rng(2026, 3).random() == case_rng(2026, 3).random()
+    assert len({case_seed(s, k) for s in (2026, 2027) for k in range(100)}) == 200
+
+
+def test_moving_part_verdict_ignores_the_stand_still_phase():
+    """A run that only holds a resting face succeeds on the whole window but
+    is not judged on a moving part it does not have; the moving-part window
+    starts at the end of the stand-still phase."""
+    tr = extend(line([1.0, -0.6, 0.5], [1.0, 0.6, 0.5], 1.2), 10.0)
+    hold = tr.params["hold_before"]
+    assert hold > 0
+    res = run(tr, TrackerConfig(strategy="predictive", dt=1 / 30))
+    whole, moving = res.metrics(), res.metrics(eval_from=hold)
+    assert moving["eval_window"] < whole["eval_window"]
+    assert abs(moving["eval_window"] - (tr.duration - hold)) < 0.1
+    assert moving["settled_error_deg"] >= whole["settled_error_deg"]
+    still = run(static([1.0, 0.0, 0.5], 4.0), TrackerConfig(strategy="predictive", dt=1 / 30))
+    assert still.success() and not still.success_moving(4.0)
+
+
+def test_short_run_reports_no_numbers_instead_of_nan(capsys):
+    main(["track", "--trajectory", "static", "--duration", "0.4", "--perception", "camera", "--no-scan"])
+    out = capsys.readouterr().out
+    assert "nan" not in out and "n/a" in out and "too short to judge" in out
+
+
+def test_real_log_statistics(tmp_path, monkeypatch):
+    import real_log_stats
+    stats = real_log_stats.main()
+    assert len(stats) == 3
+    for s in stats:
+        assert 10 < s["log_rate"] < 20 and 0 < s["detected_rows"] < 1
+        assert 0 < s["rms_angle"] < 35 and s["pan"]["cmd_max"] > 0
 
 
 def test_success_needs_an_evaluation_window_of_two_seconds(capsys):
