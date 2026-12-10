@@ -306,15 +306,24 @@
   /** Coarse scan of shoulder pan / lift: a starting posture that cannot get stuck. */
   function coarseStart(robot, point, nPan = 24, nLift = 5) {
     let best = null, bestErr = null;
+    for (const q of coarseCandidates(robot, nPan, nLift)) {
+      const err = robot.pointingError(q, point);
+      if (bestErr === null || err < bestErr) { best = q; bestErr = err; }
+    }
+    return best;
+  }
+
+  /** The postures scanned by coarseStart (the tracker scans a few of them per control period). */
+  function coarseCandidates(robot, nPan = 24, nLift = 5) {
+    const out = [];
     const q = robot.mid();
     for (const pan of linspace(robot.lower[0], robot.upper[0], nPan)) {
       for (const lift of linspace(robot.lower[1] * 0.6, robot.upper[1] * 0.6, nLift)) {
         q[0] = pan; q[1] = lift;
-        const err = robot.pointingError(q, point);
-        if (bestErr === null || err < bestErr) { best = q.slice(); bestErr = err; }
+        out.push(q.slice());
       }
     }
-    return best;
+    return out;
   }
 
   function solveLocal(robot, q0, point, qRef, tol, maxIter, stepOpts) {
@@ -492,6 +501,9 @@
   }
 
   /** Servo lag + lag of the proportional law itself + `lead` periods. */
+  const ACQUIRE_STEPS = 4;    // oracle acquisition: IK iterations per control period
+  const ACQUIRE_SCAN = 20;    // oracle acquisition: coarse-scan postures evaluated per control period
+
   function predictionHorizon(cfg) {
     const k = cfg.gain * cfg.dt;
     return cfg.servoTau + cfg.dt * ((1 - k) / k + cfg.lead);
@@ -509,6 +521,8 @@
       this.state = { qCmd: q.slice(), qAct: q.slice(), faceEst: null, faceVel: [0, 0, 0], lastMeas: null, prevStep: new Array(robot.n).fill(0) };
       this.rng = makeRng(cfg.seed);
       this.acquiring = false;
+      this.acq = null;              // oracle acquisition in progress (acquisitionTarget)
+      this.acqCandidates = null;
       this.lastTarget = null;
       this.estimator = new FaceEstimator(this.model, { faceWidth: cfg.faceWidth, velocityWindow: cfg.velocityWindow,
         coast: cfg.coast, lostAfter: cfg.lostAfter, order: cfg.estimatorOrder });
@@ -618,6 +632,10 @@
         if (accel && this.cfg.maxAccel !== null && this.cfg.maxAccel !== undefined) {
           const a = this.cfg.maxAccel * dt * dt;
           step = Math.min(Math.max(step, this.state.prevStep[i] - a), this.state.prevStep[i] + a);
+          // brake before a joint end: s + s^2 / (2 a) <= distance to the limit
+          const roomDown = a * (Math.sqrt(1 + 2 * Math.max(qFrom[i] - this.robot.lower[i], 0) / a) - 1);
+          const roomUp = a * (Math.sqrt(1 + 2 * Math.max(this.robot.upper[i] - qFrom[i], 0) / a) - 1);
+          step = Math.min(Math.max(step, -roomDown), roomUp);
         }
         q[i] = qFrom[i] + step;
       }
@@ -628,7 +646,7 @@
       const st = this.state, cfg = this.cfg;
       if (cfg.strategy === "ik") {
         this.lastTarget = faceEst;
-        const qIk = solvePointing(this.model, st.qCmd, faceEst, { qRef: this.qRef, maxIter: cfg.ikIterations }).q;
+        const qIk = solvePointing(this.model, st.qCmd, faceEst, { qRef: this.qRef, maxIter: cfg.ikIterations, restarts: false }).q;
         const r = this.limitedStep(qIk.map((v, i) => v - st.qCmd[i]));
         this.taskSaturated = r.over;
         return st.qCmd.map((q, i) => q + r.step[i]);
@@ -648,10 +666,40 @@
       let targetQ;
       if (acquiring) {
         this.lastTarget = faceEst;
-        targetQ = solvePointing(this.model, st.qCmd, faceEst, { qRef: this.qRef, maxIter: 50 }).q;
-      } else targetQ = this.targetCommand(faceEst, st.faceVel);
+        targetQ = this.acquisitionTarget(faceEst);
+      } else {
+        this.acq = null;
+        targetQ = this.targetCommand(faceEst, st.faceVel);
+      }
       this.acquiring = acquiring;
       return this.finishCommand(targetQ);
+    }
+
+    /** Global IK spread over the control periods (tracker.py acquisition_target). */
+    acquisitionTarget(face) {
+      let a = this.acq;
+      if (a === null) a = this.acq = { q: this.state.qCmd.slice(), scan: null, scanFace: null, best: null, bestErr: Infinity, fallback: null };
+      if (a.scan !== null) {
+        if (this.acqCandidates === null) this.acqCandidates = coarseCandidates(this.model);
+        for (const q of this.acqCandidates.slice(a.scan, a.scan + ACQUIRE_SCAN)) {
+          const err = this.model.pointingError(q, face);
+          if (err < a.bestErr) { a.best = q; a.bestErr = err; }
+        }
+        a.scan += ACQUIRE_SCAN;
+        if (a.scan < this.acqCandidates.length) return a.q;
+        a.scan = null; a.fallback = a.q; a.q = a.best;
+      }
+      const res = solvePointing(this.model, a.q, face, { qRef: this.qRef, maxIter: ACQUIRE_STEPS, restarts: false });
+      const stalled = !res.converged && normN(res.q.map((v, i) => v - a.q[i])) < 1e-6;
+      a.q = res.q;
+      if (stalled) {
+        if (a.scanFace === null || norm(sub(face, a.scanFace)) > 0.2) {
+          a.scan = 0; a.best = null; a.bestErr = Infinity; a.scanFace = face.slice();
+        } else if (a.fallback !== null && this.model.pointingError(a.fallback, face) < this.model.pointingError(res.q, face)) {
+          a.q = a.fallback;
+        }
+      }
+      return a.q;
     }
 
     finishCommand(targetQ) {
@@ -1027,6 +1075,7 @@
       rmsErrorDeg: rms(e), maxErrorDeg: n ? Math.max(...e) : NaN, acquireTime: acquire,
       lockTime: firstLock >= 0 ? t[firstLock] : NaN, settledErrorDeg: rms(late),
       outOfView: 1 - mean(rec.inView), settledOutOfView: 1 - mean(lateView),
+      evalWindow: lateIdx.length ? t[n - 1] - t[lateIdx[0]] : 0,
       saturated: mean(rec.saturated), atLimit: mean(rec.atLimit), detected: mean(rec.measured), lost: mean(rec.lost),
       estimateErrorM: estN ? estErr / estN : NaN,
       computeMs: rec.computeMs.length ? rec.computeMs.reduce((a, b) => a + b, 0) / rec.computeMs.length : NaN,
@@ -1034,20 +1083,21 @@
     };
   }
 
-  const isSuccess = (m) => m.settledOutOfView <= 0.01 && m.settledErrorDeg <= 3.0;
+  const MIN_WINDOW = 2.0;   // s; a shorter evaluation window is too short to judge a run
+  const isSuccess = (m) => m.evalWindow >= MIN_WINDOW && m.settledOutOfView <= 0.01 && m.settledErrorDeg <= 3.0;
 
-  // measured on the real SO-101 + iPhone (main.py REAL)
+  // measured on the real SO-101 + iPhone (tracker.py REAL)
   const REAL = { maxVelocity: 45 / DEG, maxAccel: 250 / DEG, cameraFps: 18.0, latency: 0.3, pixelNoise: 8.0,
-    sizeNoise: 0.03, detectProb: 0.9, servoTau: 0.08, perception: "camera" };
+    sizeNoise: 0.03, detectProb: 0.9, servoTau: 0.20, perception: "camera" };
 
   return {
     ROBOT_DATA, FACE_WIDTH, REAL, Robot, rpyToMatrix, axisAngleToMatrix, makeRng,
-    dampedPseudoInverse, ikStep, coarseStart, solvePointing,
+    dampedPseudoInverse, ikStep, coarseStart, coarseCandidates, solvePointing,
     CameraModel, FaceEstimator,
     STRATEGIES, PERCEPTIONS, makeConfig, predictionHorizon, Tracker,
     trajectories: { static: staticFace, line, lateral, stopGo, circle, waypoints, approach, bob, wander, randomTrajectory, extend, fromCsvText, preset,
       X_RANGE, Y_RANGE, Z_RANGE },
-    simulate, stepWorld, newRecord, record, metrics, isSuccess, timeGrid,
+    simulate, stepWorld, newRecord, record, metrics, isSuccess, MIN_WINDOW, timeGrid,
     vec: { add, sub, scale, dot, cross, norm, mv3, tr3, mul3, mul4, posOf, rotOf, transform },
   };
 });

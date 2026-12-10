@@ -18,6 +18,73 @@ from trajectories import lateral, line, static
 R = Robot()
 
 
+class TestCommandLimits:
+    @pytest.mark.parametrize("beyond", [False, True])
+    def test_any_command_sequence_keeps_angle_speed_and_acceleration_limits(self, beyond):
+        # constraint C1 on the command itself, whatever the control law asks for: 200 random
+        # target sequences (jumps to random postures, also beyond the joint ranges, held for a
+        # random time) with the limits of the real arm.  Stopping at a joint end must not break
+        # the acceleration limit, so the command has to brake before it.
+        rng = np.random.default_rng(5)
+        vmax, amax = math.radians(45), math.radians(250)
+        cfg = TrackerConfig(max_velocity=vmax, max_accel=amax)
+        span = R.upper - R.lower
+        for _ in range(200):
+            tr = Tracker(R, cfg, q0=rng.uniform(R.lower, R.upper))
+            q = [tr.state.q_cmd.copy()]
+            while len(q) < 150:
+                target = rng.uniform(R.lower - beyond * 0.5 * span, R.upper + beyond * 0.5 * span)
+                for _ in range(int(rng.integers(1, 40))):
+                    tr.state.q_cmd, _ = tr.finish_command(target)
+                    q.append(tr.state.q_cmd.copy())
+            q = np.array(q)
+            step = np.diff(q, axis=0)
+            assert np.all(q >= R.lower - 1e-9) and np.all(q <= R.upper + 1e-9)
+            assert np.all(np.abs(step) <= vmax * cfg.dt + 1e-9)
+            assert np.all(np.abs(np.diff(step, axis=0)) <= amax * cfg.dt ** 2 + 1e-9)
+
+    def test_command_still_reaches_a_joint_end(self):
+        # the brake must not keep the joint away from its limit: a target beyond the range ends on the limit
+        cfg = TrackerConfig(max_velocity=math.radians(45), max_accel=math.radians(250))
+        tr = Tracker(R, cfg, q0=R.mid())
+        for _ in range(600):
+            tr.state.q_cmd, _ = tr.finish_command(R.upper + 1.0)
+        assert tr.state.q_cmd == pytest.approx(R.upper, abs=1e-6)
+
+
+class TestAcquisition:
+    @pytest.mark.parametrize("strategy", ["ik", "predictive"])
+    @pytest.mark.parametrize("face", [[-0.6, 0.9, 0.5], [-1.0, 0.0, 0.5], [0.0, 0.0, 0.0]])
+    def test_work_per_period_is_bounded_while_acquiring(self, monkeypatch, strategy, face):
+        # performance requirement P1 in its deterministic form: a face behind the arm (or one that
+        # cannot be pointed at) must not trigger a complete global IK solve in one control period.
+        # Count the IK iterations and coarse-scan evaluations of every period.
+        import ik
+        import tracker as tracker_module
+        work = {"steps": 0}
+        real_step = ik.ik_step
+
+        def counted(*args, **kwargs):
+            work["steps"] += 1
+            return real_step(*args, **kwargs)
+
+        monkeypatch.setattr(ik, "ik_step", counted)
+        tr = Tracker(R, TrackerConfig(strategy=strategy))
+        acquiring = 0
+        for _ in range(120):
+            work["steps"] = 0
+            out = tr.step(np.array(face, dtype=float))
+            acquiring += out["acquiring"]
+            assert work["steps"] <= tr.cfg.ik_iterations
+            if out["acquiring"]:
+                assert work["steps"] <= tracker_module.ACQUIRE_STEPS
+        assert acquiring > 0
+
+    def test_face_behind_the_arm_is_still_acquired(self):
+        res = run(static([-1.0, 0.0, 0.5], 6.0), TrackerConfig(strategy="predictive"))
+        assert res.acquiring.any() and res.success() and res.error_deg[-1] < 0.5
+
+
 class TestServoModel:
     def test_first_order_lag_time_constant(self):
         # with no speed limit the servo follows (1 - exp(-dt/tau)) per period

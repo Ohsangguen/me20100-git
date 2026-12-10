@@ -52,7 +52,7 @@ class TestKnowledge:
 class TestSearchAndLoss:
     def test_face_outside_the_view_is_found_by_scanning(self):
         # 60 deg to the left of the home view: only a sweep can find it
-        tr = static([0.5, 0.9, 0.5], 8.0)
+        tr = static([0.5, 0.9, 0.5], 12.0)
         res = run(tr, TrackerConfig(strategy="predictive", **CAM))
         m = res.metrics()
         assert np.any(res.acquiring)                       # the sweep ran

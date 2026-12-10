@@ -13,8 +13,8 @@ from main import main
 
 RUNS = {
     "success_lateral_predictive": "--trajectory lateral --speed 0.8 --strategy predictive --animate figures/success_lateral_predictive.gif",
-    "success_line_fast_ik": "--trajectory line --speed 1.5 --strategy ik",
-    "success_circle_fast_predictive": "--trajectory circle --speed 1.5 --strategy predictive",
+    "success_line_fast_ik": "--trajectory line --speed 1.2 --strategy ik",
+    "success_circle_predictive": "--trajectory circle --speed 0.5 --strategy predictive",
     "csv_noisy_predictive": "--csv data/face_example.csv --strategy predictive --noise 0.02 --dropout 0.1",
     "fail_lateral_jacobian_lag100ms": "--trajectory lateral --speed 0.8 --strategy jacobian --tau 0.1 --rate 15",
     "fail_lateral_fast_ik_lag100ms": "--trajectory lateral --speed 1.5 --strategy ik --tau 0.1 --rate 15",

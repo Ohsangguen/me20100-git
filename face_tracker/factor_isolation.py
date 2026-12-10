@@ -1,6 +1,6 @@
 """Which of the measured real-arm limitations decides tracking success?
 
-The real settings (main.REAL: slow servos, servo lag, 18 fps, pixel noise,
+The real settings (tracker.REAL: slow servos, servo lag, 18 fps, pixel noise,
 missed detections, 0.3 s detection latency) are applied together, then one
 factor at a time is idealised.  The trajectories are the slow ones (max face
 speed <= 0.5 m/s) among the first 40 random trajectories of the benchmark
@@ -17,9 +17,8 @@ import numpy as np
 
 from ik import solve_pointing
 from kinematics import Robot
-from main import REAL
 from simulate import run
-from tracker import TrackerConfig
+from tracker import REAL, TrackerConfig
 from trajectories import extend, random_trajectory
 
 SEED = 2026
@@ -53,13 +52,14 @@ def main():
     lines = [f"Factor isolation: predictive strategy, camera perception, real settings (servo tau {REAL['servo_tau']:.2f} s), 30 Hz;",
              f"{len(trajectories)} random trajectories with max face speed <= {MAX_SPEED} m/s (seed {SEED}, held to >= 10 s),",
              "camera pointed at the face at t = 0.  One factor is changed per row.", "",
-             f"{'variant':46s} {'success':>8s} {'mean settled rms':>18s}"]
+             f"{'variant':46s} {'success':>8s} {'in view':>8s} {'mean settled rms':>18s}"]
     for name, override in VARIANTS.items():
         kw = {**REAL, **override}
         results = [run(tr, TrackerConfig(strategy="predictive", perception="camera", **kw), q0=q0) for tr, q0 in trajectories]
         ok = sum(r.success() for r in results)
+        view = sum(r.kept_in_view() for r in results)
         err = np.mean([r.metrics()["settled_error_deg"] for r in results])
-        lines.append(f"{name:46s} {ok:>4d}/{len(results):<3d} {err:14.2f} deg")
+        lines.append(f"{name:46s} {ok:>4d}/{len(results):<3d} {view:>4d}/{len(results):<3d} {err:14.2f} deg")
         print(lines[-1], flush=True)
     lines += ["", f"total wall time {time.time() - t_start:.0f} s ({len(VARIANTS) * len(trajectories)} runs, one process)"]
     here = os.path.dirname(os.path.abspath(__file__))

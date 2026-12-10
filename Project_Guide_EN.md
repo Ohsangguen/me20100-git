@@ -108,7 +108,7 @@ The simulator must record, for every period, the command, the actual joint angle
 
 ## 6. Tracking Success Criterion
 
-A tracking run is successful when, from one second after the face is first inside the image (a face that starts behind the robot first has to be found), the face is outside the image for at most 1 % of the periods and the root-mean-square pointing error is at most 3°. The program must return a Boolean result together with diagnostic information, for example
+A tracking run is successful when, from one second after the face is first inside the image (a face that starts behind the robot first has to be found), the face is outside the image for at most 1 % of the periods and the root-mean-square pointing error is at most 3°. If this evaluation window is shorter than 2 s the run cannot be judged and does not count as successful. The program must return a Boolean result together with diagnostic information, for example
 
 ```
 trajectory: csv, duration 12.0 s, max face speed 0.22 m/s
@@ -124,7 +124,7 @@ The grader will run your program on trajectory files of their own: a CSV with co
 
 Generate face trajectories of several kinds (walking in a line, swaying sideways, stop-and-go, walking on an arc in front of the robot, random waypoints) with speeds between 0.3 and 1.5 m/s, using a fixed random seed.
 
-1. **Oracle perception.** Evaluate every strategy on at least 100 random trajectories for servo lags $\tau \in \{0, 50, 100\ \mathrm{ms}\}$ and control rates {15, 30, 60 Hz}, and report the success rate, the settled error and the saturation rate of every cell. Then answer, with numbers: up to which face speed is tracking possible, which strategy is best under servo lag, and how the control rate matters. Repeat one cell with measurement noise ($\sigma$ = 2 cm) and 10 % missed measurements.
+1. **Oracle perception.** With the trajectories extended to at least 10 s as in item 2, evaluate every strategy on at least 100 random trajectories for servo lags $\tau \in \{0, 50, 100\ \mathrm{ms}\}$ and control rates {15, 30, 60 Hz}, and report the success rate, the settled error and the saturation rate of every cell. Then answer, with numbers: up to which face speed is tracking possible, which strategy is best under servo lag, and how the control rate matters. Repeat one cell with measurement noise ($\sigma$ = 2 cm) and 10 % missed measurements.
 2. **Camera perception.** With every trajectory preceded by a stand-still phase so that it lasts at least 10 s (the robot may have to find the face first, and must then still see the whole motion), evaluate every strategy at 18 fps for latencies $L \in \{0, 100, 300, 500\ \mathrm{ms}\}$, and once with the measured real-arm settings (45 deg/s, 250 deg/s², 18 fps, 300 ms, 8 px noise, 90 % detection rate). Report the success rate, the settled error, the mean time to acquire the face and the saturation rate. Then answer: how much does latency cost, is latency compensation worth it, does a slower person make the real arm succeed, and which model errors (field of view, mounting, assumed latency) matter most.
 
 To make the results reproducible, fix the seed and use

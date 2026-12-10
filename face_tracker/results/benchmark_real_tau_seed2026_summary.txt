@@ -1,22 +1,23 @@
 Benchmark: n=100 trajectories per cell, seed=2026, perception=camera (real SO-101 settings: 45 deg/s, 250 deg/s^2, pixel noise 8 px, detection 90 %), trajectories held to >= 10 s
-  success = one second after the face is first in view: out of view <= 1 % and rms error <= 3.0 deg
+  success = one second after the face is first in view: out of view <= 1 % and rms error <= 3.0 deg (evaluation window of at least 2 s)
+  in view = the weaker goal: out of view <= 1 % in the same window, whatever the pointing error
 
-  strategy    tau [ms] rate [Hz] lat [ms]   fps  success  rms err  settled  max err out of view*  saturated  acquire  ms/period
-  ik                80        30      100    18    34.0%    35.61    12.88    75.72       12.04%     45.39%     2.54       5.67
-  ik                80        30      300    18     7.0%    37.55    16.97    77.77       15.02%     52.96%     2.54       6.76
-  ik               200        30      100    18    14.0%    36.97    15.49    75.96       14.42%     45.91%     2.61       5.65
-  ik               200        30      300    18     2.0%    39.17    19.81    78.31       18.88%     54.17%     2.61       5.51
-  jacobian          80        30      100    18    29.0%    35.41    12.59    75.23        9.72%     37.73%     2.54       4.68
-  jacobian          80        30      300    18     6.0%    37.37    16.79    77.29       13.08%     42.65%     2.54       4.51
-  jacobian         200        30      100    18    13.0%    36.69    15.01    75.40       11.39%     37.73%     2.61       4.63
-  jacobian         200        30      300    18     1.0%    38.64    19.08    77.55       15.76%     44.34%     2.61       4.48
-  predictive        80        30      100    18    42.0%    35.43    12.47    75.63       10.10%     40.02%     2.54       4.66
-  predictive        80        30      300    18     8.0%    37.36    16.82    77.34       13.25%     44.15%     2.54       4.81
-  predictive       200        30      100    18    29.0%    36.36    14.12    75.44       11.35%     43.04%     2.61       4.36
-  predictive       200        30      300    18     4.0%    38.75    19.25    77.90       16.41%     47.74%     2.61       4.42
+  strategy    tau [ms] rate [Hz] lat [ms]   fps  success  in view  rms err  settled  max err out of view*  saturated  acquire  ms/period
+  ik                80        30      100    18    34.0%    64.0%    35.61    12.88    75.72       12.04%     45.39%     2.54       6.19
+  ik                80        30      300    18     7.0%    55.0%    37.55    16.97    77.77       15.03%     52.96%     2.54       6.06
+  ik               200        30      100    18    14.0%    60.0%    36.97    15.49    75.96       14.44%     45.92%     2.61       7.12
+  ik               200        30      300    18     2.0%    48.0%    39.17    19.81    78.31       18.87%     54.16%     2.61       6.06
+  jacobian          80        30      100    18    28.0%    69.0%    35.41    12.59    75.23        9.72%     37.73%     2.54       6.37
+  jacobian          80        30      300    18     6.0%    64.0%    37.37    16.79    77.29       13.08%     42.65%     2.54       5.16
+  jacobian         200        30      100    18    12.0%    65.0%    36.69    15.01    75.40       11.39%     37.73%     2.61       5.87
+  jacobian         200        30      300    18     1.0%    59.0%    38.64    19.08    77.55       15.76%     44.34%     2.61       6.00
+  predictive        80        30      100    18    41.0%    68.0%    35.43    12.47    75.63       10.10%     40.02%     2.54       5.60
+  predictive        80        30      300    18     8.0%    64.0%    37.36    16.82    77.34       13.25%     44.15%     2.54       6.22
+  predictive       200        30      100    18    28.0%    65.0%    36.36    14.12    75.44       11.35%     43.04%     2.61       5.63
+  predictive       200        30      300    18     4.0%    58.0%    38.75    19.25    77.90       16.41%     47.74%     2.61       4.37
 
   success by face speed (ik, tau 200 ms, 30 Hz):
-    0.0-0.5 m/s:  26.7 % of 30 (settled rms 4.35 deg)
-    0.5-1.0 m/s:   9.1 % of 44 (settled rms 17.15 deg)
-    1.0-1.5 m/s:   7.7 % of 26 (settled rms 25.52 deg)
-  total wall time 127 s; results written to results/benchmark_real_tau_seed2026.csv
+    0.0-0.5 m/s:  26.7 % of 30 (settled rms 4.35 deg, in view 100.0 %)
+    0.5-1.0 m/s:   9.1 % of 44 (settled rms 17.15 deg, in view 54.5 %)
+    1.0-1.5 m/s:   7.7 % of 26 (settled rms 25.52 deg, in view 23.1 %)
+  total wall time 130 s; results written to results/benchmark_real_tau_seed2026.csv

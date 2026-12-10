@@ -72,14 +72,23 @@ def coarse_start(robot, point, n_pan=24, n_lift=5):
     posture with the smallest pointing error.  n_pan * n_lift forward
     kinematics calls, no derivatives, so it cannot get stuck."""
     best, best_err = None, None
+    for q in coarse_candidates(robot, n_pan, n_lift):
+        err = robot.pointing_error(q, point)
+        if best_err is None or err < best_err:
+            best, best_err = q, err
+    return best
+
+
+def coarse_candidates(robot, n_pan=24, n_lift=5):
+    """The postures scanned by coarse_start, as a list (the tracker scans a
+    few of them per control period)."""
+    out = []
     q = robot.mid()
     for pan in np.linspace(robot.lower[0], robot.upper[0], n_pan):
         for lift in np.linspace(robot.lower[1] * 0.6, robot.upper[1] * 0.6, n_lift):
             q[0], q[1] = pan, lift
-            err = robot.pointing_error(q, point)
-            if best_err is None or err < best_err:
-                best, best_err = q.copy(), err
-    return best
+            out.append(q.copy())
+    return out
 
 
 def solve_pointing(robot, q0, point, distance=None, q_ref=None, tol=1e-3, max_iter=50,

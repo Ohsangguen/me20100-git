@@ -1,25 +1,28 @@
-caught   rpy order x-y-z instead of z-y-x                        1 failed, 2 deselected in 6.38s
-caught   Rodrigues sign of the sine term                         1 failed, 2 passed, 2 deselected in 6.98s
-caught   joint rotation applied before its origin                1 failed, 2 passed, 2 deselected in 8.14s
-caught   Jacobian linear part without the lever arm              1 failed, 3 passed, 2 deselected in 10.53s
-caught   task Jacobian missing the rotation term                 1 failed, 7 passed, 2 deselected in 21.63s
-caught   yaw and pitch swapped                                   1 failed, 7 passed, 2 deselected in 21.60s
-caught   field of view check uses the full angle                 1 failed, 7 passed, 2 deselected in 18.35s
-caught   joint limits not enforced by the IK step                1 failed, 31 passed, 2 deselected in 35.49s
-caught   no damping near singularities                           1 failed, 22 passed, 2 deselected in 30.68s
-caught   servo lag ignored                                       1 failed, 97 passed, 2 deselected in 53.06s
-caught   speed limit doubled                                     1 failed, 8 passed, 2 deselected in 11.87s
-caught   task step clipped joint by joint instead of scaled      1 failed, 129 passed, 2 deselected in 73.65s (0:01:13)
-caught   prediction horizon ignores the servo lag                1 failed, 8 passed, 2 deselected in 12.66s
-caught   velocity estimate never updated                         1 failed, 102 passed, 2 deselected in 43.54s
-caught   line trajectory ignores the pause                       1 failed, 2 passed, 2 deselected in 5.63s
-caught   pointing error measured on the command instead of the servo 1 failed, 108 passed, 2 deselected in 59.49s
-caught   camera latency ignored (detections delivered at once)   1 failed, 2 deselected in 2.67s
-caught   estimator uses the current pose instead of the capture pose 1 failed, 1 passed, 2 deselected in 2.61s
-caught   estimator does not extrapolate over the detection age   1 failed, 2 passed, 2 deselected in 4.19s
-caught   lost face never triggers the scan                       1 failed, 2 passed, 2 deselected in 3.04s
-caught   acceleration limit ignored                              1 failed, 10 passed, 2 deselected in 8.20s
-caught   controller ignores its own servo model (tau_model)      1 failed, 113 passed, 2 deselected in 41.93s
-caught   servo reference solution without the ramp term          1 failed, 75 passed in 19.13s
-caught   PINN residual with the wrong sign of the lag term       1 failed, 83 passed, 1 warning in 40.33s
-24 of 24 mutants caught by the test suite
+caught   rpy order x-y-z instead of z-y-x                        1 failed, 2 deselected in 2.09s
+caught   Rodrigues sign of the sine term                         1 failed, 2 passed, 2 deselected in 2.28s
+caught   joint rotation applied before its origin                1 failed, 2 passed, 2 deselected in 2.36s
+caught   Jacobian linear part without the lever arm              1 failed, 8 passed, 2 deselected in 5.89s
+caught   task Jacobian missing the rotation term                 1 failed, 7 passed, 2 deselected in 5.55s
+caught   yaw and pitch swapped                                   1 failed, 7 passed, 2 deselected in 5.66s
+caught   field of view check uses the full angle                 1 failed, 7 passed, 2 deselected in 5.82s
+caught   joint limits not enforced by the IK step                1 failed, 31 passed, 2 deselected in 16.76s
+caught   no damping near singularities                           1 failed, 22 passed, 2 deselected in 16.40s
+caught   servo lag ignored                                       1 failed, 118 passed, 2 deselected in 44.59s
+caught   speed limit doubled                                     1 failed, 8 passed, 2 deselected in 6.12s
+caught   task step clipped joint by joint instead of scaled      1 failed, 150 passed, 2 deselected in 57.44s
+caught   prediction horizon ignores the servo lag                1 failed, 8 passed, 2 deselected in 6.09s
+caught   velocity estimate never updated                         1 failed, 123 passed, 2 deselected in 49.18s
+caught   line trajectory ignores the pause                       1 failed, 2 passed, 2 deselected in 3.05s
+caught   pointing error measured on the command instead of the servo 1 failed, 129 passed, 2 deselected in 52.47s
+caught   camera latency ignored (detections delivered at once)   1 failed, 2 deselected in 2.10s
+caught   estimator uses the current pose instead of the capture pose 1 failed, 1 passed, 2 deselected in 2.09s
+caught   estimator does not extrapolate over the detection age   1 failed, 2 passed, 2 deselected in 2.74s
+caught   lost face never triggers the scan                       1 failed, 2 passed, 2 deselected in 2.53s
+caught   no braking before a joint end                           1 failed, 108 passed, 2 deselected in 38.58s
+caught   global IK solved completely in one period while acquiring 1 failed, 111 passed, 2 deselected in 43.98s
+caught   success judged on any evaluation window, however short  1 failed, 86 passed, 2 deselected in 32.98s
+caught   acceleration limit ignored                              1 failed, 10 passed, 2 deselected in 7.42s
+caught   controller ignores its own servo model (tau_model)      1 failed, 134 passed, 2 deselected in 55.25s
+caught   servo reference solution without the ramp term          1 failed, 75 passed in 20.09s
+caught   PINN residual with the wrong sign of the lag term       1 failed, 83 passed, 1 warning in 31.93s
+27 of 27 mutants caught by the test suite

@@ -32,9 +32,8 @@ def one(task):
     import trajectories as traj
     from ik import solve_pointing
     from kinematics import Robot
-    from main import REAL
     from simulate import run
-    from tracker import TrackerConfig
+    from tracker import REAL, TrackerConfig
     rng = np.random.default_rng(seed + k)
     tr = traj.extend(traj.random_trajectory(rng), 10.0)
     kw = dict(CASES[case])
@@ -45,7 +44,7 @@ def one(task):
     q0 = solve_pointing(robot, robot.mid(), tr.position(0.0)).q                    # start with the face in view
     res = run(tr, cfg, robot=robot, q0=q0)
     m = res.metrics()
-    return case, tau_model, k, bool(res.success()), float(m["settled_error_deg"]), float(tr.max_speed())
+    return case, tau_model, k, bool(res.success()), float(m["settled_error_deg"]), float(tr.max_speed()), bool(res.kept_in_view())
 
 
 def main(n=100, seed=2026):
@@ -55,17 +54,20 @@ def main(n=100, seed=2026):
         rows = list(ex.map(one, tasks, chunksize=8))
     lines = [f"Effect of the identified servo time constant on tracking ({n} random trajectories, seed {seed}, predictive strategy,",
              f"30 Hz, true servo tau = {TAU_REAL:.2f} s, camera starts on the face).  settled rms = rms pointing error from 1 s after",
-             "the face is first in view, mean over trajectories.  'paired' = trajectories on which the identified tau is better.", "",
-             f"{'case':40s} {'controller tau':>15s} {'success':>8s} {'settled rms':>12s} {'median':>8s} {'slow faces (<= 0.5 m/s)':>26s}"]
+             "the face is first in view, mean over trajectories.  'paired' = trajectories on which the identified tau is better.",
+             "in view = runs in which the face stays in the image (out of view <= 1 %), whatever the pointing error.", "",
+             f"{'case':40s} {'controller tau':>15s} {'success':>8s} {'in view':>8s} {'settled rms':>12s} {'median':>8s} "
+             f"{'slow faces (<= 0.5 m/s): success, in view':>44s}"]
     for c in CASES:
         err = {}
         for tm in (TAU_ASSUMED, TAU_REAL):
             r = [x for x in rows if x[0] == c and x[1] == tm]
             e = np.array([x[4] for x in r]); ok = np.array([x[3] for x in r]); slow = np.array([x[5] <= 0.5 for x in r])
+            view = np.array([x[6] for x in r])
             err[tm] = e
             label = f"{tm:.2f} s ({'assumed' if tm == TAU_ASSUMED else 'PINN'})"
-            lines.append(f"{c:40s} {label:>15s} {100 * ok.mean():7.0f}% {np.nanmean(e):10.2f}° {np.nanmedian(e):7.2f}° "
-                         f"{100 * ok[slow].mean():12.0f}% ({np.nanmean(e[slow]):.2f}°, n={slow.sum()})")
+            lines.append(f"{c:40s} {label:>15s} {100 * ok.mean():7.0f}% {100 * view.mean():7.0f}% {np.nanmean(e):10.2f}° {np.nanmedian(e):7.2f}° "
+                         f"{100 * ok[slow].mean():12.0f}%, {100 * view[slow].mean():.0f}% ({np.nanmean(e[slow]):.2f}°, n={slow.sum()})")
         d = err[TAU_ASSUMED] - err[TAU_REAL]
         good = np.isfinite(d)
         lines.append(f"{'':40s} paired: better on {int((d[good] > 0).sum())} of {int(good.sum())}, mean reduction {np.nanmean(d):+.2f}°")

@@ -15,6 +15,8 @@ Metrics (all from the *actual* servo positions, not the commands):
                        settle time after it (a face that starts behind the
                        robot first has to be found)
     settled_error_deg  rms error inside the evaluation window
+    eval_window        length of the evaluation window [s]; a run is only
+                       judged when it is at least MIN_WINDOW long
     out_of_view        fraction of periods in which the face is outside the
                        camera's field of view (settled_out_of_view: inside
                        the evaluation window)
@@ -37,6 +39,7 @@ from perception import CameraModel
 from tracker import Tracker, TrackerConfig
 
 LOCK_DEG = 3.0
+MIN_WINDOW = 2.0        # s; a shorter evaluation window is too short to judge a run
 
 
 @dataclass
@@ -75,6 +78,7 @@ class TrackResult:
             settled_error_deg=float(np.sqrt(np.mean(e[late] ** 2))) if late.any() else float("nan"),
             out_of_view=float(1.0 - self.in_view.mean()),
             settled_out_of_view=float(1.0 - self.in_view[late].mean()) if late.any() else float("nan"),
+            eval_window=float(t[-1] - t[late][0]) if late.any() else 0.0,
             saturated=float(self.saturated.mean()),
             at_limit=float(self.at_limit.mean()),
             detected=float(self.measured.mean()),
@@ -86,8 +90,17 @@ class TrackResult:
         )
 
     def success(self, settle_after=1.0):
+        """SUCCESS: in the evaluation window (at least MIN_WINDOW long) the
+        face is out of view at most 1 % of the time and the rms error is at
+        most 3 deg."""
         m = self.metrics(settle_after)
-        return bool(m["settled_out_of_view"] <= 0.01 and m["settled_error_deg"] <= 3.0)
+        return bool(m["eval_window"] >= MIN_WINDOW and m["settled_out_of_view"] <= 0.01 and m["settled_error_deg"] <= 3.0)
+
+    def kept_in_view(self, settle_after=1.0):
+        """The weaker goal: the face stays in the image (out of view at most
+        1 % of the evaluation window), whatever the pointing error."""
+        m = self.metrics(settle_after)
+        return bool(m["eval_window"] >= MIN_WINDOW and m["settled_out_of_view"] <= 0.01)
 
     def summary(self):
         m = self.metrics()

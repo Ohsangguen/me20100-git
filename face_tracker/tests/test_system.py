@@ -18,7 +18,7 @@ from kinematics import Robot                 # noqa: E402
 from main import main                        # noqa: E402
 from simulate import run                     # noqa: E402
 from tracker import TrackerConfig            # noqa: E402
-from trajectories import line, random_trajectory  # noqa: E402
+from trajectories import from_csv, line, random_trajectory  # noqa: E402
 
 
 def test_requirement_walking_person_is_tracked(capsys):
@@ -45,15 +45,27 @@ def test_requirement_one_period_fits_the_computation_budget():
     # performance requirement: one control period is computed in less than dt / 5 (6.67 ms at 30 Hz).
     # Measured as CPU time of this process for the whole loop (world included, so an upper bound),
     # best of three runs: wall time would depend on what else the machine is doing
-    tr = line([1.0, -0.6, 0.5], [1.0, 0.6, 0.5], 0.5)
-    for perception in ("oracle", "camera"):
-        cfg = TrackerConfig(strategy="predictive", dt=1 / 30, perception=perception)
-        best = np.inf
-        for _ in range(3):
-            t0 = time.process_time()
-            periods = len(run(tr, cfg).times)
-            best = min(best, 1000 * (time.process_time() - t0) / periods)
-        assert best < 1000 * cfg.dt / 5
+    # the second trajectory starts behind the arm, so it includes the acquisition
+    for tr in (line([1.0, -0.6, 0.5], [1.0, 0.6, 0.5], 0.5), from_csv(os.path.join(HERE, "data", "face_from_behind.csv"))):
+        for perception in ("oracle", "camera"):
+            cfg = TrackerConfig(strategy="predictive", dt=1 / 30, perception=perception)
+            best = np.inf
+            for _ in range(3):
+                t0 = time.process_time()
+                periods = len(run(tr, cfg).times)
+                best = min(best, 1000 * (time.process_time() - t0) / periods)
+            assert best < 1000 * cfg.dt / 5
+
+
+def test_success_needs_an_evaluation_window_of_two_seconds(capsys):
+    # a 1.2 s trajectory leaves no time to judge the tracking: not a SUCCESS, and the reason is printed
+    main(["track", "--trajectory", "circle", "--speed", "1.5", "--strategy", "predictive"])
+    out = capsys.readouterr().out
+    assert "result: FAIL" in out and "too short to judge" in out
+    short = run(line([1.0, -0.2, 0.5], [1.0, 0.2, 0.5], 0.4, pause=0.5), TrackerConfig(strategy="predictive"))
+    assert short.metrics()["eval_window"] < 2.0 and not short.success() and not short.kept_in_view()
+    long = run(line([1.0, -0.6, 0.5], [1.0, 0.6, 0.5], 0.5), TrackerConfig(strategy="predictive"))
+    assert long.metrics()["eval_window"] >= 2.0 and long.success() and long.kept_in_view()
 
 
 def test_cli_reports_a_missing_or_broken_trajectory_file(tmp_path):
@@ -74,10 +86,44 @@ def test_cli_real_preset_keeps_the_options_given_by_the_user(capsys):
 
 
 @pytest.mark.parametrize("option,value", [("--rate", "0"), ("--speed", "0"), ("--accel", "-5"),
-                                          ("--detect-prob", "2"), ("--max-velocity", "0"), ("--fps", "0")])
+                                          ("--detect-prob", "2"), ("--max-velocity", "0"), ("--fps", "0"),
+                                          ("--tau", "nan"), ("--latency", "inf"), ("--coast", "-1"),
+                                          ("--rate", "1e9"), ("--duration", "nan"), ("--noise", "nan")])
 def test_cli_rejects_invalid_option_values(option, value):
     with pytest.raises(SystemExit, match="invalid option"):
         main(["track", "--trajectory", "line", option, value])
+
+
+def test_cli_rejects_non_finite_points_and_abbreviated_options():
+    with pytest.raises(SystemExit, match="invalid option"):
+        main(["point", "--face", "nan", "0", "0"])
+    with pytest.raises(SystemExit, match="invalid option"):
+        main(["fk", "--q", "0", "0", "0", "0", "inf"])
+    # an abbreviation would slip past the "--real keeps what the user gave" rule, so none is accepted
+    with pytest.raises(SystemExit):
+        main(["track", "--trajectory", "line", "--real", "--fp", "30"])
+
+
+def test_cli_identify_reports_a_missing_or_unusable_session_file(tmp_path):
+    with pytest.raises(SystemExit, match="cannot use the session file"):
+        main(["identify", "--session", str(tmp_path / "nowhere.csv")])
+    with pytest.raises(SystemExit, match="cannot use the session file"):
+        main(["identify", "--session", os.path.join(HERE, "data", "face_example.csv")])
+
+
+def test_cli_benchmark_rejects_bad_sizes_before_touching_the_result_file(tmp_path):
+    out = tmp_path / "kept.csv"
+    out.write_text("previous result\n", encoding="utf-8")
+    for bad in (["--n", "0"], ["--n", "2", "--rates", "0"], ["--n", "2", "--taus", "nan"]):
+        with pytest.raises(SystemExit, match="invalid option"):
+            main(["benchmark", "--out", str(out)] + bad)
+    assert out.read_text(encoding="utf-8") == "previous result\n"
+
+
+def test_cli_creates_the_folder_of_a_plot(tmp_path):
+    target = tmp_path / "new" / "folder" / "run.png"
+    main(["track", "--trajectory", "line", "--plot", str(target)])
+    assert target.exists()
 
 
 def test_results_are_deterministic():

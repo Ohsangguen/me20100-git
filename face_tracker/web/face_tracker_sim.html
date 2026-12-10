@@ -729,12 +729,12 @@ function drawStatus() {
   const err = n ? sim.rec.errorDeg[n - 1] : NaN;
   const ex = n ? sim.extra[n - 1] : null;
   const speed = ex && ex.vel ? V.norm(ex.vel) : 0;
-  const settledOk = m && !isNaN(m.settledErrorDeg);
+  const settledOk = m && !isNaN(m.settledErrorDeg) && m.evalWindow >= FT.MIN_WINDOW;
   let pill;
   if (!n) pill = `<span class="pill idle">대기</span>`;
   else if (sim.done) pill = FT.isSuccess(m) ? `<span class="pill good">SUCCESS</span>` : `<span class="pill bad">FAIL</span>`;
   else if (settledOk) pill = FT.isSuccess(m) ? `<span class="pill good">지금까지 성공 조건 충족</span>` : `<span class="pill bad">지금까지 성공 조건 미달</span>`;
-  else pill = `<span class="pill warn">획득 구간 (얼굴 발견 후 1 s)</span>`;
+  else pill = `<span class="pill warn">획득 구간 (얼굴 발견 1 s 뒤부터 2 s 이상 평가)</span>`;
   const f = (x, d = 2) => (isNaN(x) ? "–" : x.toFixed(d));
   $("status").innerHTML = `
     <span class="k">시간 / 주기</span><span class="v">${t.toFixed(2)} s / ${n}</span>
@@ -759,7 +759,7 @@ function drawStatus() {
     (sim.cfg.perception === "camera" ? `, camera ${sim.cfg.cameraFps} fps, latency ${(1000 * sim.cfg.latency).toFixed(0)} ms, detections in ${m ? f(100 * m.detected, 0) : "–"} % of periods` : "") + `, ${m ? f(m.computeMs, 3) : "–"} ms per period (JavaScript)\n`;
   if (m) log += `acquired at ${f(m.acquireTime)} s, locked (< 3 deg) at ${f(m.lockTime)} s, face lost ${f(100 * m.lost, 1)} % of the time\n`;
   if (m) log += `rms error ${f(m.rmsErrorDeg)} deg, max ${f(m.maxErrorDeg, 1)} deg, settled ${f(m.settledErrorDeg)} deg, out of view ${f(100 * m.settledOutOfView, 1)} %, saturated ${f(100 * m.saturated, 1)} %, joint limit ${f(100 * m.atLimit, 1)} %\n`;
-  if (sim.done) log += `result: ${FT.isSuccess(m) ? "SUCCESS" : "FAIL"}  (one second after the face was first in view: out of view <= 1 % and rms error <= 3 deg)\n`;
+  if (sim.done) log += `result: ${FT.isSuccess(m) ? "SUCCESS" : "FAIL"}  (one second after the face was first in view: out of view <= 1 % and rms error <= 3 deg; evaluated over ${f(m.evalWindow, 1)} s${m.evalWindow >= FT.MIN_WINDOW ? "" : ", too short to judge: at least 2 s needed"})\n`;
   else log += `result: (running ${t.toFixed(1)} s)\n`;
   log += `\nPython equivalent:  ${pythonCommand()}`;
   $("log").textContent = log;

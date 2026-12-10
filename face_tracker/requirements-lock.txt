@@ -1,0 +1,7 @@
+# exact versions the stored results were produced and tested with (Python 3.13.5, Windows 11)
+# pip install -r requirements-lock.txt   reproduces that environment; requirements.txt gives the allowed ranges
+numpy==2.2.6
+matplotlib==3.11.0
+pillow==12.3.0
+pytest==9.1.1
+torch==2.14.1

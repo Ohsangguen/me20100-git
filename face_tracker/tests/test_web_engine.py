@@ -92,7 +92,7 @@ def test_js_engine_matches_python(cli, kind, speed, strategy, tau, rate):
     assert list(js["in_view"]) == [bool(v) for v in res.in_view]
     m = res.metrics()
     assert abs(js["metrics"]["settledErrorDeg"] - m["settled_error_deg"]) < 1e-5
-    assert js["success"] == (m["settled_out_of_view"] <= 0.01 and m["settled_error_deg"] <= 3.0)
+    assert js["success"] == (m["eval_window"] >= 2.0 and m["settled_out_of_view"] <= 0.01 and m["settled_error_deg"] <= 3.0)
 
 
 @pytest.mark.parametrize("kind,speed,strategy,latency", [

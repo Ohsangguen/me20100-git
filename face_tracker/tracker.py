@@ -43,7 +43,7 @@ import math
 
 import numpy as np
 
-from ik import damped_pseudo_inverse, solve_pointing
+from ik import coarse_candidates, damped_pseudo_inverse, solve_pointing
 from kinematics import rpy_to_matrix, transform
 from perception import FACE_WIDTH, FaceEstimator
 
@@ -98,6 +98,18 @@ class TrackerConfig:
     latency_error: float = 0.0      # the controller believes detections are this much older (+) / younger (-)
 
     def __post_init__(self):
+        numbers = {k: v for k, v in vars(self).items() if isinstance(v, (int, float)) and not isinstance(v, bool)}
+        bad = [k for k, v in numbers.items() if not math.isfinite(v)]
+        if bad:
+            raise ValueError(f"{', '.join(bad)} must be finite")
+        negative = [k for k in ("coast", "lost_after", "lost_confirm", "scan_after", "scan_speed", "deadband_deg",
+                                "k_null", "k_level") if numbers[k] < 0]
+        if negative:
+            raise ValueError(f"{', '.join(negative)} must be non-negative")
+        if self.velocity_window <= 0 or self.face_width <= 0 or self.fov_scale <= 0 or self.ik_iterations < 1:
+            raise ValueError("velocity_window, face_width and fov_scale must be positive, ik_iterations >= 1")
+        if self.tau_model is not None and self.tau_model < 0:
+            raise ValueError("tau_model must be non-negative or None")
         if self.strategy not in STRATEGIES:
             raise ValueError(f"unknown strategy {self.strategy!r}; choose from {STRATEGIES}")
         if self.perception not in PERCEPTIONS:
@@ -126,6 +138,17 @@ class TrackerConfig:
         k = self.gain * self.dt
         tau = self.servo_tau if self.tau_model is None else self.tau_model
         return tau + self.dt * ((1.0 - k) / k + self.lead)
+
+
+# measured on the real SO-101 + iPhone (tracking experiment of 2026-11-03, logs in data/real_sessions):
+# 45 deg/s, 250 deg/s^2, ~18 fps, 0.3 s camera-to-command latency, ~10 % missed detections.
+# servo_tau: 0.08 s was assumed at first; the PINN identification on three logged sessions
+# (pinn_servo.py, results/pinn_servo_summary.txt) gives 0.18-0.24 s, mean 0.20 s
+REAL = dict(max_velocity=math.radians(45), max_accel=math.radians(250), camera_fps=18.0, latency=0.3,
+            pixel_noise=8.0, size_noise=0.03, detect_prob=0.9, servo_tau=0.20)
+
+ACQUIRE_STEPS = 4       # oracle acquisition: IK iterations per control period
+ACQUIRE_SCAN = 20       # oracle acquisition: coarse-scan postures evaluated per control period
 
 
 @dataclass
@@ -164,6 +187,8 @@ class Tracker:
         self.state = TrackerState(q_cmd=q0.copy(), q_act=q0.copy(), prev_step=np.zeros(robot.n))
         self.rng = np.random.default_rng(config.seed)
         self.acquiring = False
+        self.acq = None                                     # oracle acquisition in progress (acquisition_target)
+        self.acq_candidates = None
         self.estimator = FaceEstimator(self.model, config.face_width, config.velocity_window,
                                        config.coast, config.lost_after, config.estimator_order)
         self.scan_dir = 0.0                                 # chosen when the first sweep starts
@@ -265,6 +290,12 @@ class Tracker:
         if accel and self.cfg.max_accel is not None:
             a = self.cfg.max_accel * dt * dt
             step = np.clip(step, self.state.prev_step - a, self.state.prev_step + a)
+            # brake before a joint end: the largest step s after which the joint can still stop at
+            # the limit while slowing down by `a` per period, s + s^2 / (2 a) <= distance to the limit
+            # (if s satisfies it, so does s - a one period later: the two clips never conflict)
+            room_down = a * (np.sqrt(1.0 + 2.0 * np.maximum(q_from - self.robot.lower, 0.0) / a) - 1.0)
+            room_up = a * (np.sqrt(1.0 + 2.0 * np.maximum(self.robot.upper - q_from, 0.0) / a) - 1.0)
+            step = np.clip(step, -room_down, room_up)
         return self.robot.clamp(q_from + step), saturated
 
     def target_command(self, face_est, face_vel):
@@ -272,7 +303,8 @@ class Tracker:
         with the configured strategy, before the rate limit."""
         st, cfg = self.state, self.cfg
         if cfg.strategy == "ik":
-            q_ik = solve_pointing(self.model, st.q_cmd, face_est, q_ref=self.q_ref, max_iter=cfg.ik_iterations).q
+            q_ik = solve_pointing(self.model, st.q_cmd, face_est, q_ref=self.q_ref, max_iter=cfg.ik_iterations,
+                                  restarts=False).q      # the face is near the view: no global restart needed
             step, self.task_saturated = self.limited_step(q_ik - st.q_cmd)
             return st.q_cmd + step
         target = face_est
@@ -292,11 +324,46 @@ class Tracker:
         st, cfg = self.state, self.cfg
         acquiring = math.degrees(self.model.pointing_error(st.q_cmd, face_est)) > cfg.acquire_deg
         if acquiring:
-            target_q = solve_pointing(self.model, st.q_cmd, face_est, q_ref=self.q_ref, max_iter=50).q
+            target_q = self.acquisition_target(face_est)
         else:
+            self.acq = None
             target_q = self.target_command(face_est, st.face_vel)
         self.acquiring = acquiring
         return self.finish_command(target_q)
+
+    def acquisition_target(self, face):
+        """Global IK spread over the control periods.  A complete solve with
+        its restart costs about ten periods of computation, and the arm cannot
+        follow faster than its speed limit anyway.  So a stored iterate takes
+        ACQUIRE_STEPS local steps towards the face per period; when it stalls
+        short of the face, ACQUIRE_SCAN postures of the coarse scan are
+        evaluated per period and the iteration restarts from the best one
+        (the stalled posture is kept as the fallback)."""
+        a = self.acq
+        if a is None:
+            a = self.acq = dict(q=self.state.q_cmd.copy(), scan=None, scan_face=None, best=None, best_err=math.inf,
+                                fallback=None)
+        if a["scan"] is not None:
+            if self.acq_candidates is None:
+                self.acq_candidates = coarse_candidates(self.model)
+            for q in self.acq_candidates[a["scan"]:a["scan"] + ACQUIRE_SCAN]:
+                err = self.model.pointing_error(q, face)
+                if err < a["best_err"]:
+                    a["best"], a["best_err"] = q, err
+            a["scan"] += ACQUIRE_SCAN
+            if a["scan"] < len(self.acq_candidates):
+                return a["q"]
+            a["scan"], a["fallback"], a["q"] = None, a["q"], a["best"]
+        res = solve_pointing(self.model, a["q"], face, q_ref=self.q_ref, max_iter=ACQUIRE_STEPS, restarts=False)
+        stalled = not res.converged and np.linalg.norm(res.q - a["q"]) < 1e-6
+        a["q"] = res.q
+        if stalled:
+            if a["scan_face"] is None or np.linalg.norm(face - a["scan_face"]) > 0.2:
+                a["scan"], a["best"], a["best_err"], a["scan_face"] = 0, None, math.inf, np.array(face, dtype=float)
+            elif a["fallback"] is not None and (self.model.pointing_error(a["fallback"], face)
+                                                < self.model.pointing_error(res.q, face)):
+                a["q"] = a["fallback"]
+        return a["q"]
 
     def finish_command(self, target_q):
         q_cmd, saturated = self.rate_limit(self.state.q_cmd, target_q, accel=True)

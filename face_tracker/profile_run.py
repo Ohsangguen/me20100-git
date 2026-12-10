@@ -1,7 +1,8 @@
 """Computation time and profiling of the tracker (run: python profile_run.py).
 
-    1. wall time of one tracking run and time per control period, for each
-       strategy and both perception modes
+    1. wall time of one tracking run, mean and worst time of a control period,
+       for each strategy and both perception modes, on a trajectory that
+       starts in view and on one that starts behind the arm (acquisition)
     2. cProfile of one camera-mode run with the real settings: where the time
        goes, by function and by module
     3. recorded times of the long jobs (benchmarks, PINN training), read from
@@ -23,32 +24,33 @@ import time
 import numpy as np
 
 import trajectories as traj
-from main import REAL
 from simulate import run
-from tracker import STRATEGIES, TrackerConfig
+from tracker import REAL, STRATEGIES, TrackerConfig
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DT = 1.0 / 30.0
 
 
-def trajectory():
-    return traj.from_csv(os.path.join(HERE, "data", "face_example.csv"))
+def trajectory(name="face_example.csv"):
+    return traj.from_csv(os.path.join(HERE, "data", name))
 
 
 def timing_table():
     rows = []
-    tr = trajectory()
-    for perception in ("oracle", "camera"):
-        for strategy in STRATEGIES:
-            kw = dict(REAL) if perception == "camera" else {}
-            cfg = TrackerConfig(strategy=strategy, dt=DT, perception=perception, **kw)
-            best = np.inf
-            for _ in range(7):                                   # best of 7: other processes only add time
-                t0 = time.perf_counter()
-                res = run(tr, cfg)
-                best = min(best, time.perf_counter() - t0)
-            periods = len(res.times)
-            rows.append((perception, strategy, tr.duration, periods, best, 1000 * best / periods))
+    for name in ("face_example.csv", "face_from_behind.csv"):
+        tr = trajectory(name)
+        for perception in ("oracle", "camera"):
+            for strategy in STRATEGIES:
+                kw = dict(REAL) if perception == "camera" else {}
+                cfg = TrackerConfig(strategy=strategy, dt=DT, perception=perception, **kw)
+                best, worst = np.inf, np.inf
+                for _ in range(7):                               # best of 7: other processes only add time
+                    t0 = time.perf_counter()
+                    res = run(tr, cfg)
+                    best = min(best, time.perf_counter() - t0)
+                    worst = min(worst, float(res.compute_ms.max()))
+                periods = len(res.times)
+                rows.append((name, perception, strategy, tr.duration, periods, best, 1000 * best / periods, worst))
     return rows
 
 
@@ -101,10 +103,12 @@ def recorded_times():
 def main():
     out = []
     say = lambda s="": (print(s, flush=True), out.append(s))
-    say("1. One tracking run (data/face_example.csv, 30 Hz; camera mode = real settings), best of 7")
-    say("   perception  strategy     simulated [s]  periods  wall time [s]  per period [ms]  budget dt/5 = 6.67 ms")
-    for perception, strategy, dur, periods, wall, ms in timing_table():
-        say(f"   {perception:10s}  {strategy:11s} {dur:12.1f} {periods:8d} {wall:13.2f} {ms:15.2f}  {'ok' if ms < 1000 * DT / 5 else 'OVER'}")
+    say("1. One tracking run (30 Hz; camera mode = real settings), best of 7.  face_from_behind.csv starts behind")
+    say("   the arm: global IK acquisition (oracle) or scan (camera).  Budget: mean period dt/5 = 6.67 ms, worst period dt = 33.3 ms")
+    say("   trajectory            perception  strategy     simulated [s]  periods  wall time [s]  mean period [ms]  worst period [ms]")
+    for name, perception, strategy, dur, periods, wall, ms, worst in timing_table():
+        say(f"   {name:21s} {perception:10s}  {strategy:11s} {dur:12.1f} {periods:8d} {wall:13.2f} {ms:16.2f} {worst:18.2f}  "
+            f"{'ok' if ms < 1000 * DT / 5 and worst < 1000 * DT else 'OVER'}")
     total, periods, funcs, modules = profile()
     say()
     say(f"2. cProfile of one run (camera, real settings, predictive): {total:.2f} s under the profiler, {periods} periods")

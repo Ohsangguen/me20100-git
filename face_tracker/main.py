@@ -18,6 +18,7 @@ from the phone, at the camera frame rate, a latency later, only while in view).
 
 import argparse
 import math
+import os
 import sys
 
 import numpy as np
@@ -25,15 +26,15 @@ import numpy as np
 import trajectories as traj
 from ik import solve_pointing
 from kinematics import Robot
-from simulate import run
-from tracker import PERCEPTIONS, STRATEGIES, TrackerConfig
+from simulate import MIN_WINDOW, run
+from tracker import PERCEPTIONS, REAL, STRATEGIES, TrackerConfig
 
 
 def make_trajectory(args):
     rng = np.random.default_rng(args.seed)
     speed = args.speed
-    if speed <= 0 or args.duration <= 0:
-        sys.exit("invalid option: --speed and --duration must be positive")
+    if not (0 < speed < math.inf and 0 < args.duration <= MAX_DURATION):
+        sys.exit(f"invalid option: --speed must be positive and --duration in (0, {MAX_DURATION:.0f}] s")
     if args.csv:
         try:
             return traj.from_csv(args.csv)
@@ -65,22 +66,17 @@ def make_trajectory(args):
     sys.exit(f"unknown trajectory {args.trajectory}")
 
 
-# measured on the real SO-101 + iPhone (tracking experiment of 2026-11-03, logs in data/real_sessions):
-# 45 deg/s, 250 deg/s^2, ~18 fps, 0.3 s camera-to-command latency, ~10 % missed detections.
-# servo_tau: 0.08 s was assumed at first; the PINN identification on three logged sessions
-# (pinn_servo.py, results/pinn_servo_summary.txt) gives 0.18-0.24 s, mean 0.20 s
-REAL = dict(max_velocity=math.radians(45), max_accel=math.radians(250), camera_fps=18.0, latency=0.3,
-            pixel_noise=8.0, size_noise=0.03, detect_prob=0.9, servo_tau=0.20)
+MAX_RATE = 1000.0       # Hz; the largest control rate the command line accepts
+MAX_DURATION = 3600.0   # s; the longest built-in trajectory the command line accepts
 
-
-# command-line option of each REAL setting: --real fills in only what the user did not give
+# command-line option of each REAL setting (tracker.REAL, the measured real-arm settings): --real fills in only what the user did not give
 REAL_OPTIONS = dict(max_velocity="--max-velocity", max_accel="--accel", camera_fps="--fps", latency="--latency",
                     pixel_noise="--pixel-noise", size_noise="--size-noise", detect_prob="--detect-prob", servo_tau="--tau")
 
 
 def config_from_args(args):
-    if args.rate <= 0:
-        sys.exit("invalid option: --rate must be positive")
+    if not 0 < args.rate <= MAX_RATE:
+        sys.exit(f"invalid option: --rate must lie in (0, {MAX_RATE:.0f}] Hz")
     kw = dict(strategy=args.strategy, dt=1.0 / args.rate, servo_tau=args.tau, max_velocity=args.max_velocity,
               max_accel=args.accel, noise_std=args.noise, dropout=args.dropout, seed=args.seed,
               perception=args.perception, camera_fps=args.fps, latency=args.latency,
@@ -101,6 +97,8 @@ def config_from_args(args):
 
 def cmd_fk(args):
     robot = Robot()
+    if not np.all(np.isfinite(args.q)):
+        sys.exit("invalid option: --q needs five finite angles")
     q = np.radians(args.q)
     p, R = robot.camera_pose(q)
     print("joint angles [deg]:", np.round(args.q, 2))
@@ -111,6 +109,8 @@ def cmd_fk(args):
 
 def cmd_point(args):
     robot = Robot()
+    if not np.all(np.isfinite(args.face)):
+        sys.exit("invalid option: --face needs three finite coordinates")
     res = solve_pointing(robot, robot.mid(), args.face)
     print(f"face at {args.face} m")
     print(f"joint angles [deg]: {np.round(np.degrees(res.q), 2)}  ({', '.join(robot.joint_names)})")
@@ -138,19 +138,33 @@ def cmd_track(args):
           f"settled {m['settled_error_deg']:.2f} deg, out of view {100 * m['settled_out_of_view']:.1f} %, "
           f"saturated {100 * m['saturated']:.1f} %, joint limit {100 * m['at_limit']:.1f} %")
     print("result: " + ("SUCCESS" if ok else "FAIL")
-          + "  (one second after the face was first in view: out of view <= 1 % and rms error <= 3 deg)")
-    if args.plot:
-        from visualize import plot_run
-        plot_run(res, args.plot)
-        print(f"plot saved to {args.plot}")
-    if args.animate:
-        from visualize import animate_run
-        animate_run(res, args.animate)
-        print(f"animation saved to {args.animate}")
+          + "  (one second after the face was first in view: out of view <= 1 % and rms error <= 3 deg; "
+          + f"evaluated over {m['eval_window']:.1f} s"
+          + ("" if m["eval_window"] >= MIN_WINDOW else f", too short to judge: at least {MIN_WINDOW:.0f} s needed") + ")")
+    try:
+        for path in (args.plot, args.animate):
+            if path:
+                os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+        if args.plot:
+            from visualize import plot_run
+            plot_run(res, args.plot)
+            print(f"plot saved to {args.plot}")
+        if args.animate:
+            from visualize import animate_run
+            animate_run(res, args.animate)
+            print(f"animation saved to {args.animate}")
+    except (OSError, ValueError) as exc:
+        sys.exit(f"cannot write the figure: {exc}")
 
 
 def cmd_benchmark(args):
     from benchmark import run_benchmark
+    numbers = [*args.taus, *args.rates, *args.latencies, *args.fps, args.noise, args.dropout, args.min_duration]
+    if (args.n < 1 or not all(math.isfinite(v) and v >= 0 for v in numbers) or args.dropout > 1
+            or not all(0 < r <= MAX_RATE for r in args.rates) or (args.workers is not None and args.workers < 1)
+            or (args.perception == "camera" or args.real) and min(args.fps) <= 0):
+        sys.exit(f"invalid option: --n and --workers >= 1, --rates in (0, {MAX_RATE:.0f}] Hz, --fps positive, "
+                 "all other numbers finite and non-negative, --dropout <= 1")
     run_benchmark(n=args.n, seed=args.seed, strategies=args.strategies, taus=args.taus, rates=args.rates,
                   noise=args.noise, dropout=args.dropout, workers=args.workers, out=args.out,
                   perception="camera" if args.real else args.perception, latencies=args.latencies, fps=args.fps,
@@ -194,9 +208,14 @@ def add_tracker_args(p):
 
 def cmd_identify(args):
     import pinn_servo as ps
-    t, u, q = ps.load_session(args.session, args.joint)
-    t0, t1 = ps.active_window(t, u, args.window)
-    tw, uw, qw = ps.window(t, u, q, t0, t1)
+    if not (args.window > 0 and args.steps >= 1):
+        sys.exit("invalid option: --window must be positive and --steps at least 1")
+    try:
+        t, u, q = ps.load_session(args.session, args.joint)
+        t0, t1 = ps.active_window(t, u, args.window)
+        tw, uw, qw = ps.window(t, u, q, t0, t1)
+    except (OSError, ValueError, KeyError, IndexError) as exc:
+        sys.exit(f"cannot use the session file: {exc}")
     print(f"session: {args.session}, joint {args.joint}, {len(t)} samples over {t[-1]:.0f} s; "
           f"window {t0:.0f}-{t1:.0f} s ({len(tw)} samples)")
     tau_ls, e_ls = ps.fit_tau_least_squares(tw, uw, qw)
@@ -213,18 +232,19 @@ def cmd_identify(args):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="SO-101 face-tracking camera simulator")
+    # no abbreviations: every option is spelled out, so --real can tell which ones the user gave
+    parser = argparse.ArgumentParser(description="SO-101 face-tracking camera simulator", allow_abbrev=False)
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p = sub.add_parser("fk", help="forward kinematics")
+    p = sub.add_parser("fk", help="forward kinematics", allow_abbrev=False)
     p.add_argument("--q", nargs=5, type=float, required=True, metavar="DEG")
     p.set_defaults(func=cmd_fk)
 
-    p = sub.add_parser("point", help="inverse kinematics: aim the camera at a point")
+    p = sub.add_parser("point", help="inverse kinematics: aim the camera at a point", allow_abbrev=False)
     p.add_argument("--face", nargs=3, type=float, required=True, metavar="M")
     p.set_defaults(func=cmd_point)
 
-    p = sub.add_parser("track", help="simulate tracking of a face trajectory")
+    p = sub.add_parser("track", help="simulate tracking of a face trajectory", allow_abbrev=False)
     p.add_argument("--trajectory", default="lateral")
     p.add_argument("--csv", default=None, help="CSV with t,x,y,z instead of a built-in trajectory")
     p.add_argument("--speed", type=float, default=0.8, help="face speed [m/s]")
@@ -234,7 +254,7 @@ def main(argv=None):
     p.add_argument("--animate", metavar="GIF")
     p.set_defaults(func=cmd_track)
 
-    p = sub.add_parser("benchmark", help="random trajectories x strategies x servo lag x rate")
+    p = sub.add_parser("benchmark", help="random trajectories x strategies x servo lag x rate", allow_abbrev=False)
     p.add_argument("--n", type=int, default=200)
     p.add_argument("--seed", type=int, default=2026)
     p.add_argument("--strategies", nargs="+", default=list(STRATEGIES), choices=STRATEGIES)
@@ -243,17 +263,18 @@ def main(argv=None):
     p.add_argument("--noise", type=float, default=0.0)
     p.add_argument("--dropout", type=float, default=0.0)
     p.add_argument("--workers", type=int, default=None)
-    p.add_argument("--out", default=None)
+    p.add_argument("--out", default=None,
+                   help="result CSV (default: results/benchmark_n<n>_seed<seed>.csv)")
     p.add_argument("--perception", default="oracle", choices=PERCEPTIONS)
     p.add_argument("--latencies", nargs="+", type=float, default=[0.3], help="camera: latencies [s]")
     p.add_argument("--fps", nargs="+", type=float, default=[18.0], help="camera: frame rates")
     p.add_argument("--real", action="store_true", help="measured real-arm settings (camera perception)")
     p.add_argument("--min-duration", type=float, default=0.0,
-                   help="hold the last position so every trajectory lasts at least this long [s]")
+                   help="precede every trajectory by a stand-still phase so that it lasts at least this long [s]")
     p.add_argument("--start-in-view", action="store_true", help="point the camera at the face at t = 0")
     p.set_defaults(func=cmd_benchmark)
 
-    p = sub.add_parser("identify", help="identify the servo time constant from a real session log with a PINN")
+    p = sub.add_parser("identify", help="identify the servo time constant from a real session log with a PINN", allow_abbrev=False)
     p.add_argument("--session", required=True, help="CSV with t, <joint>_cmd, <joint>_present")
     p.add_argument("--joint", default="pan")
     p.add_argument("--window", type=float, default=20.0, help="length of the most active window used [s]")

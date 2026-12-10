@@ -17,8 +17,8 @@ import numpy as np
 
 from ik import solve_pointing
 from kinematics import Robot
-from simulate import run
-from tracker import TrackerConfig
+from simulate import MIN_WINDOW, run
+from tracker import REAL, TrackerConfig
 from trajectories import extend, random_trajectory
 
 # A run "succeeds" when, after the initial approach (first second), the face
@@ -45,7 +45,6 @@ def _one(task):
     if perception == "camera":
         kw.update(latency=latency, camera_fps=fps)
     if real:
-        from main import REAL
         kw.update({key: v for key, v in REAL.items() if key not in ("latency", "camera_fps", "servo_tau")})
     res = run(tr, TrackerConfig(**kw), q0=q0)
     m = res.metrics()
@@ -53,15 +52,17 @@ def _one(task):
                 strategy=strategy, servo_tau=tau, rate=rate, noise_std=noise, dropout=dropout,
                 perception=perception, latency=latency, fps=fps,
                 **{key: round(v, 4) if isinstance(v, float) else v for key, v in m.items()},
-                success=int(res.success()))
+                success=int(res.success()), in_view=int(res.kept_in_view()))
 
 
 def run_benchmark(n=200, seed=2026, strategies=("ik", "jacobian", "predictive"), taus=(0.0, 0.05, 0.1),
                   rates=(15, 30, 60), noise=0.0, dropout=0.0, workers=None, out=None,
                   perception="oracle", latencies=(0.3,), fps=(18.0,), real=False, min_duration=0.0,
                   start_in_view=False):
-    out = out or os.path.join("results", f"benchmark_seed{seed}.csv")
-    os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
+    if n < 1:
+        raise ValueError("n must be at least 1")
+    # the default name carries n, so a quick run with another n does not replace a stored result
+    out = out or os.path.join("results", f"benchmark_n{n}_seed{seed}.csv")
     if perception == "oracle":
         latencies, fps = (0.0,), (0.0,)
     tasks = [(k, seed, s, tau, rate, noise, dropout, perception, lat, f, real, min_duration, start_in_view)
@@ -74,6 +75,7 @@ def run_benchmark(n=200, seed=2026, strategies=("ik", "jacobian", "predictive"),
             if len(rows) % 200 == 0 or len(rows) == len(tasks):
                 print(f"[{len(rows):6d}/{len(tasks)}] {time.perf_counter() - t0:.0f} s", flush=True)
     rows.sort(key=lambda r: (r["strategy"], r["servo_tau"], r["rate"], r["latency"], r["fps"], r["index"]))
+    os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
     with open(out, "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
         w.writeheader()
@@ -85,8 +87,9 @@ def run_benchmark(n=200, seed=2026, strategies=("ik", "jacobian", "predictive"),
              + (f", trajectories held to >= {min_duration:.0f} s" if min_duration else "")
              + (", camera pointed at the face at t = 0" if start_in_view else ""),
              f"  success = one second after the face is first in view: out of view <= {100 * SUCCESS_OUT_OF_VIEW:.0f} % "
-             f"and rms error <= {SUCCESS_ERROR_DEG} deg",
-             "", f"  {'strategy':11s} {'tau [ms]':>8s} {'rate [Hz]':>9s} {'lat [ms]':>8s} {'fps':>5s} {'success':>8s} "
+             f"and rms error <= {SUCCESS_ERROR_DEG} deg (evaluation window of at least {MIN_WINDOW:.0f} s)",
+             "  in view = the weaker goal: out of view <= 1 % in the same window, whatever the pointing error",
+             "", f"  {'strategy':11s} {'tau [ms]':>8s} {'rate [Hz]':>9s} {'lat [ms]':>8s} {'fps':>5s} {'success':>8s} {'in view':>8s} "
              f"{'rms err':>8s} {'settled':>8s} {'max err':>8s} {'out of view*':>12s} {'saturated':>10s} "
              f"{'acquire':>8s} {'ms/period':>10s}"]
     for s, tau, rate, lat, f in itertools.product(strategies, taus, rates, latencies, fps):
@@ -94,6 +97,7 @@ def run_benchmark(n=200, seed=2026, strategies=("ik", "jacobian", "predictive"),
                 and r["latency"] == lat and r["fps"] == f]
         lines.append(f"  {s:11s} {1000 * tau:8.0f} {rate:9d} {1000 * lat:8.0f} {f:5.0f} "
                      f"{100 * _mean(r['success'] for r in cell):7.1f}% "
+                     f"{100 * _mean(r['in_view'] for r in cell):7.1f}% "
                      f"{_mean(r['rms_error_deg'] for r in cell):8.2f} "
                      f"{_mean(r['settled_error_deg'] for r in cell):8.2f} "
                      f"{_mean(r['max_error_deg'] for r in cell):8.2f} "
@@ -112,7 +116,8 @@ def run_benchmark(n=200, seed=2026, strategies=("ik", "jacobian", "predictive"),
             cell = [r for r in main if lo <= r["max_speed"] < hi]
             if cell:
                 lines.append(f"    {lo:.1f}-{hi:.1f} m/s: {100 * _mean(r['success'] for r in cell):5.1f} % "
-                             f"of {len(cell)} (settled rms {_mean(r['settled_error_deg'] for r in cell):.2f} deg)")
+                             f"of {len(cell)} (settled rms {_mean(r['settled_error_deg'] for r in cell):.2f} deg, "
+                             f"in view {100 * _mean(r['in_view'] for r in cell):.1f} %)")
     lines.append(f"  total wall time {time.perf_counter() - t0:.0f} s; results written to {out}")
     text = "\n".join(lines)
     print(text)
