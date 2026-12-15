@@ -61,7 +61,7 @@ def session_stats(path, hfov, vfov):
     return out
 
 
-def main():
+def main(out=os.path.join("results", "real_log_stats.txt")):
     here = os.path.dirname(os.path.abspath(__file__))
     os.chdir(here)
     robot = Robot()
@@ -88,8 +88,8 @@ def main():
             j = s[joint]
             lines.append(f"  {s['name']:28s} {joint:6s} {j['cmd_p99']:14.1f} {j['cmd_max']:8.1f} {j['present_p99']:13.1f} {j['present_max']:8.1f} {j['range']:8.1f}")
     text = "\n".join(lines) + "\n"
-    os.makedirs("results", exist_ok=True)
-    with open(os.path.join("results", "real_log_stats.txt"), "w", encoding="utf-8") as f:
+    os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
+    with open(out, "w", encoding="utf-8") as f:
         f.write(text)
     print(text, end="")
     return stats

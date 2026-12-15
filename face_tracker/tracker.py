@@ -140,7 +140,8 @@ class TrackerConfig:
         return tau + self.dt * ((1.0 - k) / k + self.lead)
 
 
-# measured on the real SO-101 + iPhone (tracking experiment of 2026-11-03, logs in data/real_sessions):
+# settings and observations noted at the tracking experiment with the real SO-101 + iPhone (2026-11-03);
+# of these, the logs in data/real_sessions confirm only the logging rate and the servo lag (real_log_stats.py):
 # 45 deg/s, 250 deg/s^2, ~18 fps, 0.3 s camera-to-command latency, ~10 % missed detections.
 # servo_tau: 0.08 s was assumed at first; the PINN identification on three logged sessions
 # (pinn_servo.py, results/pinn_servo_summary.txt) gives 0.18-0.24 s, mean 0.20 s

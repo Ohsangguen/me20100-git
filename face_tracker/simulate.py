@@ -40,6 +40,8 @@ from tracker import Tracker, TrackerConfig
 
 LOCK_DEG = 3.0
 MIN_WINDOW = 2.0        # s; a shorter evaluation window is too short to judge a run
+SUCCESS_ERROR_DEG = 3.0      # deg; largest rms pointing error of a successful run
+SUCCESS_OUT_OF_VIEW = 0.01   # largest share of the evaluation window with the face out of view
 MIN_MOVING = 0.5        # s; shortest window for the verdict on the moving part of an extended trajectory
 
 
@@ -99,7 +101,8 @@ class TrackResult:
         face is out of view at most 1 % of the time and the rms error is at
         most 3 deg."""
         m = self.metrics(settle_after, eval_from)
-        return bool(m["eval_window"] >= min_window and m["settled_out_of_view"] <= 0.01 and m["settled_error_deg"] <= 3.0)
+        return bool(m["eval_window"] >= min_window and m["settled_out_of_view"] <= SUCCESS_OUT_OF_VIEW
+                    and m["settled_error_deg"] <= SUCCESS_ERROR_DEG)
 
     def success_moving(self, motion_start):
         """The same verdict on the moving part only: the window does not
@@ -111,7 +114,7 @@ class TrackResult:
         """The weaker goal: the face stays in the image (out of view at most
         1 % of the evaluation window), whatever the pointing error."""
         m = self.metrics(settle_after)
-        return bool(m["eval_window"] >= MIN_WINDOW and m["settled_out_of_view"] <= 0.01)
+        return bool(m["eval_window"] >= MIN_WINDOW and m["settled_out_of_view"] <= SUCCESS_OUT_OF_VIEW)
 
     def summary(self):
         m = self.metrics()

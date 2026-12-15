@@ -5,7 +5,7 @@
     python main.py track --trajectory lateral --strategy predictive --plot figures/lateral.png
     python main.py track --trajectory line --speed 1.2 --animate figures/line.gif
     python main.py track --csv data/face.csv --strategy ik --tau 0.1 --rate 15
-    python main.py track --csv grader.csv --perception camera --real     # phone camera, measured real-arm settings
+    python main.py track --csv grader.csv --perception camera --real     # phone camera, real-arm settings
     python main.py benchmark --n 200 --seed 2026
     python main.py benchmark --n 100 --perception camera --latencies 0.1 0.3 --fps 18
     python main.py identify --session data/real_sessions/track_20261103_014608.csv   # servo tau by PINN (needs PyTorch)
@@ -31,6 +31,18 @@ from tracker import PERCEPTIONS, REAL, STRATEGIES, TrackerConfig
 
 
 def make_trajectory(args):
+    """The trajectory the options ask for; one that lasts longer than MAX_DURATION is refused
+    (a tiny --speed or a long file would otherwise ask for an absurd number of periods)."""
+    if args.seed < 0:
+        sys.exit("invalid option: --seed must be non-negative")
+    tr = build_trajectory(args)
+    if not 0 < tr.duration <= MAX_DURATION:
+        sys.exit(f"invalid option: the trajectory lasts {tr.duration:.3g} s; it must be longer than 0 and at most "
+                 f"{MAX_DURATION:.0f} s (check --speed, --duration or the time column of the file)")
+    return tr
+
+
+def build_trajectory(args):
     rng = np.random.default_rng(args.seed)
     speed = args.speed
     if not (0 < speed < math.inf and 0 < args.duration <= MAX_DURATION):
@@ -69,7 +81,7 @@ def make_trajectory(args):
 MAX_RATE = 1000.0       # Hz; the largest control rate the command line accepts
 MAX_DURATION = 3600.0   # s; the longest built-in trajectory the command line accepts
 
-# command-line option of each REAL setting (tracker.REAL, the measured real-arm settings): --real fills in only what the user did not give
+# command-line option of each REAL setting (tracker.REAL, the real-arm settings): --real fills in only what the user did not give
 REAL_OPTIONS = dict(max_velocity="--max-velocity", max_accel="--accel", camera_fps="--fps", latency="--latency",
                     pixel_noise="--pixel-noise", size_noise="--size-noise", detect_prob="--detect-prob", servo_tau="--tau")
 
@@ -164,6 +176,8 @@ def cmd_track(args):
 def cmd_benchmark(args):
     from benchmark import run_benchmark
     numbers = [*args.taus, *args.rates, *args.latencies, *args.fps, args.noise, args.dropout, args.min_duration]
+    if args.seed < 0:
+        sys.exit("invalid option: --seed must be non-negative")
     if (args.n < 1 or not all(math.isfinite(v) and v >= 0 for v in numbers) or args.dropout > 1
             or not all(0 < r <= MAX_RATE for r in args.rates) or (args.workers is not None and args.workers < 1)
             or (args.perception == "camera" or args.real) and min(args.fps) <= 0):
@@ -206,7 +220,7 @@ def add_tracker_args(p):
     p.add_argument("--latency-error", type=float, default=0.0,
                    help="controller believes detections are this much older [s]")
     p.add_argument("--real", action="store_true",
-                   help="measured real SO-101 + iPhone settings: camera perception, 45 deg/s, 250 deg/s^2, "
+                   help="settings of the experiment with the real SO-101 + iPhone: camera perception, 45 deg/s, 250 deg/s^2, "
                         "18 fps, 0.3 s latency, 8 px noise, 90 %% detection")
 
 
@@ -272,7 +286,7 @@ def main(argv=None):
     p.add_argument("--perception", default="oracle", choices=PERCEPTIONS)
     p.add_argument("--latencies", nargs="+", type=float, default=[0.3], help="camera: latencies [s]")
     p.add_argument("--fps", nargs="+", type=float, default=[18.0], help="camera: frame rates")
-    p.add_argument("--real", action="store_true", help="measured real-arm settings (camera perception)")
+    p.add_argument("--real", action="store_true", help="real-arm settings (camera perception)")
     p.add_argument("--min-duration", type=float, default=0.0,
                    help="precede every trajectory by a stand-still phase so that it lasts at least this long [s]")
     p.add_argument("--start-in-view", action="store_true", help="point the camera at the face at t = 0")

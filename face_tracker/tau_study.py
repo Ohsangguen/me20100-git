@@ -80,4 +80,6 @@ def main(n=100, seed=2026):
 
 
 if __name__ == "__main__":
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")     # the degree sign, also when the output is redirected on Windows
     main(int(sys.argv[1]) if len(sys.argv) > 1 else 100)

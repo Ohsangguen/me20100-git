@@ -89,9 +89,43 @@ def test_short_run_reports_no_numbers_instead_of_nan(capsys):
     assert "nan" not in out and "n/a" in out and "too short to judge" in out
 
 
+def _result(error_deg, outside):
+    """A 10 s run at 30 Hz with a constant pointing error and the face out of
+    view in the given number of periods of the evaluation window (270 periods)."""
+    from simulate import TrackResult
+    n = 301
+    t = np.arange(n) / 30.0
+    in_view = np.ones(n, bool)
+    if outside:
+        in_view[-outside:] = False
+    off = np.zeros(n, bool)
+    return TrackResult(times=t, face=np.zeros((n, 3)), q_cmd=np.zeros((n, 5)), q_act=np.zeros((n, 5)),
+                       error_deg=np.full(n, float(error_deg)), yaw_deg=np.zeros(n), pitch_deg=np.zeros(n), in_view=in_view,
+                       saturated=off, at_limit=off, measured=~off, compute_ms=np.zeros(n), config=TrackerConfig(dt=1 / 30),
+                       trajectory_kind="synthetic", acquiring=off, lost=off, face_est=np.zeros((n, 3)))
+
+
+def test_success_thresholds_are_three_degrees_and_one_per_cent():
+    """The verdict of every table: rms error <= 3 deg and out of view <= 1 %
+    of the evaluation window, checked just inside and just outside each limit."""
+    assert _result(2.9, 0).success() and not _result(3.1, 0).success()
+    window = int(round(_result(1.0, 0).metrics()["eval_window"] * 30)) + 1
+    assert _result(1.0, int(0.009 * window)).success() and _result(1.0, int(0.009 * window)).kept_in_view()
+    assert not _result(1.0, int(0.02 * window) + 1).success() and not _result(1.0, int(0.02 * window) + 1).kept_in_view()
+    assert _result(10.0, 0).kept_in_view() and not _result(10.0, 0).success()
+
+
+def test_absurd_trajectory_lengths_and_negative_seeds_are_refused():
+    for bad in (["track", "--trajectory", "stop_go", "--speed", "1e-9"], ["track", "--trajectory", "line", "--speed", "1e-6"],
+                ["track", "--trajectory", "random", "--seed", "-1"], ["benchmark", "--n", "2", "--seed", "-1"]):
+        with pytest.raises(SystemExit, match="invalid option"):
+            main(bad)
+
+
 def test_real_log_statistics(tmp_path, monkeypatch):
     import real_log_stats
-    stats = real_log_stats.main()
+    stats = real_log_stats.main(out=str(tmp_path / "real_log_stats.txt"))
+    assert (tmp_path / "real_log_stats.txt").read_text(encoding="utf-8").startswith("Real-arm session logs")
     assert len(stats) == 3
     for s in stats:
         assert 10 < s["log_rate"] < 20 and 0 < s["detected_rows"] < 1

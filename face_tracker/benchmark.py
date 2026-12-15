@@ -17,14 +17,10 @@ import numpy as np
 
 from ik import solve_pointing
 from kinematics import Robot
-from simulate import MIN_WINDOW, run
+from simulate import MIN_WINDOW, SUCCESS_ERROR_DEG, SUCCESS_OUT_OF_VIEW, run
 from tracker import REAL, TrackerConfig
 from trajectories import extend, random_trajectory
 
-# A run "succeeds" when, after the initial approach (first second), the face
-# is out of view at most 1 % of the time and the rms pointing error is <= 3 deg.
-SUCCESS_OUT_OF_VIEW = 0.01
-SUCCESS_ERROR_DEG = 3.0
 
 
 def _mean(values):
