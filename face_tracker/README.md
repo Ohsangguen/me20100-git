@@ -9,7 +9,7 @@ SO-101 로봇팔(5축 + 그리퍼) 끝에 핸드폰을 달고, 움직이는 사�
 로봇은 사람이 어디로 갈지 모른다. 궤적은 **세계(world)**의 입력(파일)이고, 제어기는 두 가지 **인지(perception)** 중 하나로만 얼굴을 안다.
 
 - `oracle` — 매 주기 얼굴의 3D 위치를 받는다(제어 법칙 개발·비교용, 잡음·누락 옵션).
-- `camera` — 핸드폰 카메라의 얼굴 **검출**(픽셀 위치 u, v와 얼굴 폭 픽셀)만 받는다. 카메라 프레임률(기본 18 fps)로 찍히고, 지연 L(기본 0.3 s) 뒤에 도착하며, 얼굴이 화면 안에 있을 때만 검출된다. 제어기는 자기 관절 읽기 이력으로 3D를 복원하고, 속도를 추정해 지연을 외삽하며, 얼굴을 놓치면 코스팅→정지→분실 판정→어깨 스캔으로 다시 찾는다. 실물 SO-101 + 아이폰 실험(2026-11-03, 기록은 `data/real_sessions/`)에서 측정한 값(18 fps, 0.30 s, 45°/s, 250°/s², 검출 ~90 %)을 `--real` 프리셋으로 둔다.
+- `camera` — 핸드폰 카메라의 얼굴 **검출**(픽셀 위치 u, v와 얼굴 폭 픽셀)만 받는다. 카메라 프레임률(기본 18 fps)로 찍히고, 지연 L(기본 0.3 s) 뒤에 도착하며, 얼굴이 화면 안에 있을 때만 검출된다. 제어기는 자기 관절 읽기 이력으로 3D를 복원하고, 속도를 추정해 지연을 외삽하며, 얼굴을 놓치면 코스팅→정지→분실 판정→어깨 스캔으로 다시 찾는다. 실물 SO-101 + 아이폰 실험(2026-11-03, 기록은 `data/real_sessions/`)의 설정과 관측값(18 fps, 0.30 s, 45°/s, 250°/s², 검출 ~90 %)을 `--real` 프리셋으로 둔다.
 
 ## 실행
 
@@ -24,7 +24,7 @@ python main.py track --trajectory lateral --strategy predictive --plot figures/l
 python main.py track --trajectory line --speed 1.5 --strategy ik --tau 0.1 --rate 15 --plot figures/line.png
 python main.py track --trajectory lateral --perception camera --latency 0.3 --fps 18      # 카메라 인지
 python main.py track --csv data/face_example.csv --real                                   # 궤적 파일(채점자 CSV를 이 자리에) + 실측 설정
-python main.py track --trajectory wander --speed 0.5 --perception camera --latency 0.1    # 3차원 자유 이동
+python main.py track --trajectory wander --speed 0.5 --perception camera --latency 0.1    # 3차원 자유 이동 (얼굴을 4 s쯤 뒤에 찾는다. 판정은 그 뒤 구간만 본다)
 python main.py benchmark --n 100 --seed 2026 --min-duration 10 --out results/benchmark_seed2026.csv   # oracle: 궤적 100 × 전략 3 × 지연 3 × 주기 3
 python main.py benchmark --n 100 --seed 2026 --perception camera --taus 0.05 --rates 30 --latencies 0 0.1 0.3 0.5 --fps 18 --min-duration 10 --out results/benchmark_camera_seed2026.csv
 python main.py benchmark --n 100 --seed 2026 --real --taus 0.08 0.2 --rates 30 --latencies 0.1 0.3 --min-duration 10 --out results/benchmark_real_tau_seed2026.csv
@@ -33,6 +33,7 @@ python main.py identify --session data/real_sessions/track_20261103_014608.csv  
 python pinn_experiments.py                         # PINN 실험 4종 → results/pinn_servo_summary.txt, figures/pinn_*.png (Colab CPU 약 15분)
 python tau_study.py                                # 식별된 τ를 제어기에 넣었을 때의 추적 정확도 → results/tau_study_summary.txt
 python factor_isolation.py                         # 실측 설정에서 한 요인씩 이상화 → results/factor_isolation.txt
+python model_error_study.py                        # 제어기 모델 오차(화각, 장착 각도, 지연)의 영향 → results/model_error_study.txt
 python real_log_stats.py                           # 실물 세션 기록의 검출·영상 오차·명령 속도 통계 → results/real_log_stats.txt
 python main.py track --trajectory lateral --speed 1.0 --strategy predictive --tau 0.2 --tau-model 0.08   # 식별 전 가정: FAIL
 python main.py track --trajectory lateral --speed 1.0 --strategy predictive --tau 0.2                    # PINN 값: SUCCESS
@@ -64,14 +65,15 @@ python make_figures.py                             # figures/ 의 예시 그림 
 | `pinn_experiments.py` | PINN 실험: 합성 검증, 실물 세션 3개 식별, 희소 데이터 NN 대 PINN, 교차 검증 |
 | `profile_run.py` | 추적 1회의 계산 시간(주기당 ms), cProfile 병목 분석, 긴 작업의 기록된 시간 |
 | `tau_study.py` | 식별된 τ가 추적 정확도에 주는 효과(같은 궤적 100개, 제어기 τ 0.08 s 대 0.20 s) |
-| `factor_isolation.py` | 실측 설정에서 서보 속도, 서보 지연, 프레임률, 잡음, 검출 지연을 하나씩 이상화했을 때의 성공 수(느린 궤적 13개) |
+| `factor_isolation.py` | 실측 설정에서 서보 속도, 서보 지연, 프레임률, 잡음, 검출 지연을 하나씩 이상화했을 때의 성공 수(시드 2개의 느린 궤적 67개, 95 % 신뢰구간 포함) |
+| `model_error_study.py` | 제어기의 카메라 모델(화각, 장착 각도)과 지연 값을 하나씩 틀리게 했을 때의 성공 수 |
 | `real_log_stats.py` | 실물 세션 기록 3개의 통계(검출 비율, 영상 오차, 명령 속도). 시뮬레이션의 실측 설정과 크기를 비교하는 데 쓴다 |
 | `notebooks/pinn_servo_colab.ipynb` | Google Colab에서 "모두 실행"하면 되는 PINN 학습 노트북(모듈과 세션 기록 내장). Colab CPU에서 실행한 출력과 그림이 저장되어 있다 |
 | `visualize.py`, `make_figures.py` | 오차·카메라 뷰·관절 그래프, 3D 애니메이션(GIF); 예시 그림, 구조도(`figures/architecture.png`), 벤치마크 요약 그림(`figures/benchmark_overview.png`) 일괄 생성 |
 | `web/` | 브라우저 대화형 시뮬레이터: `face_tracker_sim.html`(3D 팔·카메라 화면·그래프·관절 바, 마우스로 얼굴 끌기, CSV 파일 입력, oracle/camera 전환), `engine.js`(Python 엔진의 JS 포팅), `engine_cli.js`(node용, 테스트에서 사용) |
 | `main.py` | CLI (`fk`, `point`, `track`, `benchmark`, `identify`) |
-| `tests/` | `test_kinematics.py`(단위 27), `test_ik.py`(단위 14), `test_trajectories.py`(단위 12), `test_perception.py`(단위 12), `test_pinn_servo.py`(단위 11, PyTorch 없으면 4개 건너뜀), `test_tracker.py`(통합 28), `test_camera_tracking.py`(통합 13), `test_system.py`(시스템 29), `test_grader_files.py`(시스템 8), `test_web_engine.py`(JS 엔진 = Python 엔진 14, node 필요) |
-| `mutation_check.py` | 변이 검사 (29종) |
+| `tests/` | `test_kinematics.py`(단위 27), `test_ik.py`(단위 14), `test_trajectories.py`(단위 12), `test_perception.py`(단위 12), `test_pinn_servo.py`(단위 11, PyTorch 없으면 4개 건너뜀), `test_tracker.py`(통합 28), `test_camera_tracking.py`(통합 13), `test_system.py`(시스템 31), `test_grader_files.py`(시스템 8), `test_web_engine.py`(JS 엔진 = Python 엔진 14, node 필요) |
+| `mutation_check.py` | 변이 검사 (31종) |
 | `data/`, `results/`, `figures/` | 로봇 파라미터·예시 궤적(`face_example.csv`, 뒤에서 걸어 들어오는 `face_from_behind.csv`), 실물 팔 세션 기록(`real_sessions/`, 열 t, pan_cmd, pan_present 등), 결과 CSV와 요약, 그림과 애니메이션(`figures/README_figures.txt`에 각 그림의 명령과 출력) |
 
 ## 브라우저 시뮬레이터 (`web/face_tracker_sim.html`)
