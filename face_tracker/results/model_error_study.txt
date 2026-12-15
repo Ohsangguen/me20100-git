@@ -1,0 +1,17 @@
+Sensitivity to errors of the controller's model: camera perception, predictive, 30 Hz, servo tau 50 ms,
+18 fps, true latency 0.1 s; 37 random trajectories with max face speed <= 0.5 m/s (seed 2026, held to >= 10 s),
+camera pointed at the face at t = 0.  One model error per row.  95 % = Wilson interval of the success rate.
+
+controller model                                    success   rate   95 % interval  in view   mean settled rms
+exact model                                          33/37     89%     75 to  96%   35/37            4.27 deg
+field of view believed 10 % smaller                  33/37     89%     75 to  96%   35/37            4.31 deg
+field of view believed 10 % larger                   34/37     92%     79 to  97%   35/37            4.19 deg
+camera mounting believed tilted by 2 deg             33/37     89%     75 to  96%   35/37            4.32 deg
+camera mounting believed tilted by 5 deg             33/37     89%     75 to  96%   35/37            4.28 deg
+latency believed 0.03 s shorter                      33/37     89%     75 to  96%   35/37            4.41 deg
+latency believed 0.03 s longer                       33/37     89%     75 to  96%   35/37            4.25 deg
+latency believed 0.1 s shorter (no compensation)      0/37      0%      0 to   9%    0/37           42.47 deg
+latency believed 0.1 s longer                         0/37      0%      0 to   9%    0/37           41.66 deg
+latency believed 0.2 s longer                         0/37      0%      0 to   9%    0/37           65.24 deg
+
+total wall time 64 s (370 runs in parallel processes)

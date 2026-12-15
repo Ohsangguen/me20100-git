@@ -1,17 +1,20 @@
-"""Which of the measured real-arm limitations decides tracking success?
+"""Which of the real-arm limitations decides tracking success?
 
 The real settings (tracker.REAL: slow servos, servo lag, 18 fps, pixel noise,
 missed detections, 0.3 s detection latency) are applied together, then one
 factor at a time is idealised.  The trajectories are the slow ones (max face
-speed <= 0.5 m/s) among the first 40 random trajectories of the benchmark
-seed, held to at least 10 s, with the camera pointed at the face at t = 0.
-Two estimator variants are included because they were considered and rejected.
+speed <= 0.5 m/s) among the 100 random trajectories of each of the two
+benchmark seeds, held to at least 10 s, with the camera pointed at the face
+at t = 0.  Two estimator variants are included because they were considered
+and rejected.  Each count comes with a 95 % Wilson interval of the rate.
 
 Run: python factor_isolation.py     Writes results/factor_isolation.txt.
 """
 
+import math
 import os
 import time
+from multiprocessing import Pool
 
 import numpy as np
 
@@ -22,7 +25,8 @@ from simulate import run
 from tracker import REAL, TrackerConfig
 from trajectories import extend, random_trajectory
 
-SEED = 2026
+SEEDS = (2026, 2027)
+N = 100
 MAX_SPEED = 0.5
 VARIANTS = {
     "real settings (latency 0.3 s)": {},
@@ -37,34 +41,56 @@ VARIANTS = {
 }
 
 
-def cases():
+def trajectory(seed, k):
+    return extend(random_trajectory(case_rng(seed, k)), 10.0)
+
+
+def slow_cases():
+    return [(seed, k) for seed in SEEDS for k in range(N) if trajectory(seed, k).max_speed() <= MAX_SPEED]
+
+
+def wilson(k, n, z=1.96):
+    """95 % Wilson score interval of a rate k/n, in per cent."""
+    p = k / n
+    centre = (p + z * z / (2 * n)) / (1 + z * z / n)
+    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
+    return 100 * max(0.0, centre - half), 100 * min(1.0, centre + half)
+
+
+def _one(task):
+    name, seed, k = task
     robot = Robot()
-    out = []
-    for k in range(40):
-        tr = extend(random_trajectory(case_rng(SEED, k)), 10.0)
-        if tr.max_speed() <= MAX_SPEED:
-            out.append((tr, solve_pointing(robot, robot.mid(), tr.position(0.0)).q))
-    return out
+    tr = trajectory(seed, k)
+    q0 = solve_pointing(robot, robot.mid(), tr.position(0.0)).q
+    res = run(tr, TrackerConfig(strategy="predictive", perception="camera", **{**REAL, **VARIANTS[name]}), q0=q0)
+    return name, seed, int(res.success()), int(res.kept_in_view()), res.metrics()["settled_error_deg"]
 
 
 def main():
     t_start = time.time()
-    trajectories = cases()
+    cases = slow_cases()
+    per_seed = {seed: sum(1 for s, _ in cases if s == seed) for seed in SEEDS}
+    with Pool() as pool:
+        rows = pool.map(_one, [(name, seed, k) for name in VARIANTS for seed, k in cases], chunksize=4)
+    n = len(cases)
     lines = [f"Factor isolation: predictive strategy, camera perception, real settings (servo tau {REAL['servo_tau']:.2f} s), 30 Hz;",
-             f"{len(trajectories)} random trajectories with max face speed <= {MAX_SPEED} m/s (seed {SEED}, held to >= 10 s),",
-             "camera pointed at the face at t = 0.  One factor is changed per row.", "",
-             f"{'variant':46s} {'success':>8s} {'in view':>8s} {'mean settled rms':>18s}"]
-    for name, override in VARIANTS.items():
-        kw = {**REAL, **override}
-        results = [run(tr, TrackerConfig(strategy="predictive", perception="camera", **kw), q0=q0) for tr, q0 in trajectories]
-        ok = sum(r.success() for r in results)
-        view = sum(r.kept_in_view() for r in results)
-        err = np.mean([r.metrics()["settled_error_deg"] for r in results])
-        lines.append(f"{name:46s} {ok:>4d}/{len(results):<3d} {view:>4d}/{len(results):<3d} {err:14.2f} deg")
-        print(lines[-1], flush=True)
-    lines += ["", f"total wall time {time.time() - t_start:.0f} s ({len(VARIANTS) * len(trajectories)} runs, one process)"]
+             f"{n} random trajectories with max face speed <= {MAX_SPEED} m/s among the {N} of each benchmark seed "
+             f"({', '.join(f'seed {s}: {c}' for s, c in per_seed.items())}; held to >= 10 s),",
+             "camera pointed at the face at t = 0.  One factor is changed per row.  95 % = Wilson interval of the success rate.", "",
+             f"{'variant':46s} {'success':>8s} {'rate':>6s} {'95 % interval':>15s} " + " ".join(f"{'seed ' + str(s):>10s}" for s in SEEDS)
+             + f" {'in view':>8s} {'mean settled rms':>18s}"]
+    for name in VARIANTS:
+        cell = [r for r in rows if r[0] == name]
+        ok, view = sum(r[2] for r in cell), sum(r[3] for r in cell)
+        lo, hi = wilson(ok, n)
+        by_seed = " ".join(f"{sum(r[2] for r in cell if r[1] == s):>6d}/{per_seed[s]:<3d}" for s in SEEDS)
+        lines.append(f"{name:46s} {ok:>4d}/{n:<3d} {100 * ok / n:5.0f}% {lo:6.0f} to {hi:3.0f}% {by_seed} {view:>4d}/{n:<3d} "
+                     f"{np.mean([r[4] for r in cell]):14.2f} deg")
+    lines += ["", f"total wall time {time.time() - t_start:.0f} s ({len(VARIANTS) * n} runs in parallel processes)"]
+    text = "\n".join(lines) + "\n"
+    print(text, end="")
     here = os.path.dirname(os.path.abspath(__file__))
-    open(os.path.join(here, "results", "factor_isolation.txt"), "w", encoding="utf-8").write("\n".join(lines) + "\n")
+    open(os.path.join(here, "results", "factor_isolation.txt"), "w", encoding="utf-8").write(text)
 
 
 if __name__ == "__main__":
