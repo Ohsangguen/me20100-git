@@ -72,6 +72,23 @@ def profile():
     return total, len(res.times), sorted(funcs, reverse=True)[:10], sorted(modules.items(), key=lambda kv: -kv[1])
 
 
+def rate_table(rates=(30, 60, 100)):
+    """Mean period at other control rates (predictive, face_example.csv, best of 5): the budget dt/5 shrinks with the rate."""
+    rows = []
+    tr = trajectory()
+    for rate in rates:
+        for perception in ("oracle", "camera"):
+            kw = dict(REAL) if perception == "camera" else {}
+            cfg = TrackerConfig(strategy="predictive", dt=1.0 / rate, perception=perception, **kw)
+            best = np.inf
+            for _ in range(5):
+                t0 = time.perf_counter()
+                res = run(tr, cfg)
+                best = min(best, time.perf_counter() - t0)
+            rows.append((rate, perception, len(res.times), 1000 * best / len(res.times), 1000 / rate / 5))
+    return rows
+
+
 def recorded_times():
     lines = []
     for f in sorted(glob.glob(os.path.join(HERE, "results", "benchmark_*_summary.txt"))):
@@ -86,7 +103,8 @@ def recorded_times():
         for name, r in d["real"].items():
             lines.append(f"   PINN training, session {name[-6:]} ({r['samples']} samples) {r['seconds']:10.0f} s")
     for label, name in (("PINN experiments, all 12 trainings", "pinn_servo_summary.txt"), ("tau_study", "tau_study_summary.txt"),
-                        ("factor_isolation", "factor_isolation.txt")):
+                        ("factor_isolation", "factor_isolation.txt"),
+                        ("model_error_study", "model_error_study.txt")):
         p = os.path.join(HERE, "results", name)
         m = re.search(r"total wall time (\d+) s", open(p, encoding="utf-8").read()) if os.path.exists(p) else None
         if m:
@@ -112,6 +130,11 @@ def main():
     for name, perception, strategy, dur, periods, wall, ms, worst, worst_all in timing_table():
         say(f"   {name:21s} {perception:10s}  {strategy:11s} {dur:12.1f} {periods:8d} {wall:13.2f} {ms:16.2f} {worst:22.2f} {worst_all:12.2f}  "
             f"{'ok' if ms < 1000 * DT / 5 and worst_all < 1000 * DT else 'OVER'}")
+    say()
+    say("   other control rates (predictive, face_example.csv, best of 5); the budget is dt/5 of that rate")
+    say("   rate [Hz]  perception  periods  mean period [ms]  budget [ms]")
+    for rate, perception, periods, ms, budget in rate_table():
+        say(f"   {rate:9d}  {perception:10s} {periods:8d} {ms:17.2f} {budget:12.2f}  {'ok' if ms < budget else 'OVER'}")
     total, periods, funcs, modules = profile()
     say()
     say(f"2. cProfile of one run (camera, real settings, predictive): {total:.2f} s under the profiler, {periods} periods")
