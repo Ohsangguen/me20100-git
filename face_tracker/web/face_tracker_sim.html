@@ -340,11 +340,12 @@ function stepOnce() {
   if (sim.done) return;
   const t = sim.k * sim.cfg.dt;
   const face = sim.traj.position(t);
+  const qNow = sim.tracker.state.qAct.slice();
   const t0 = performance.now();
   const out = FT.stepWorld(sim.tracker, sim.camera, t, face);
   sim.rec.computeMs.push(performance.now() - t0);
   sim.rec.times.push(t);
-  FT.record(sim.rec, robot, face, out);
+  FT.record(sim.rec, robot, face, out, qNow);
   sim.extra.push({ meas: out.measurement, est: out.faceEst, target: out.target, vel: out.faceVel, det: out.detection,
     age: out.age, lost: out.lost });
   sim.k += 1;

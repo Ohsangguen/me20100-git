@@ -132,12 +132,14 @@ class TrackerConfig:
     @property
     def prediction_horizon(self):
         """How far ahead the predictive strategy aims: the servo lag, the lag
-        of the proportional law itself (a fraction kappa of the error per
-        period behaves like a delay of dt (1 - kappa) / kappa) and `lead`
-        extra periods."""
+        of the proportional law itself and `lead` extra periods.  A law that
+        removes a fraction kappa of the error per period, behind a target
+        moving at rate w, settles at the error e = e (1 - kappa) + w dt,
+        i.e. e = w dt / kappa: it lags dt / kappa (one period when kappa = 1,
+        since the command acts only during the next period)."""
         k = self.gain * self.dt
         tau = self.servo_tau if self.tau_model is None else self.tau_model
-        return tau + self.dt * ((1.0 - k) / k + self.lead)
+        return tau + self.dt * (1.0 / k + self.lead)
 
 
 # settings and observations noted at the tracking experiment with the real SO-101 + iPhone (2026-11-03);
@@ -190,8 +192,10 @@ class Tracker:
         self.acquiring = False
         self.acq = None                                     # oracle acquisition in progress (acquisition_target)
         self.acq_candidates = None
+        # the newest detection is normally about latency + one frame old; the velocity is faded only beyond that age
+        fresh = max(0.0, config.latency + config.latency_error) + 1.0 / config.camera_fps
         self.estimator = FaceEstimator(self.model, config.face_width, config.velocity_window,
-                                       config.coast, config.lost_after, config.estimator_order)
+                                       config.coast, config.lost_after, config.estimator_order, fresh=fresh)
         self.scan_dir = 0.0                                 # chosen when the first sweep starts
         self.scan_level = 0
         self.scan_centre = 0.0

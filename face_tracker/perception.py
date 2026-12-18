@@ -22,10 +22,10 @@ given seed.
 """
 
 from dataclasses import dataclass
-import math
 
 import numpy as np
 
+MIN_FACE_PX = 40.0         # a face narrower than this in the image is not detected (about 5.5 m away)
 FACE_WIDTH = 0.16          # metres; apparent width in pixels = fx * FACE_WIDTH / Z
 
 
@@ -69,6 +69,8 @@ class CameraModel:
         X, Y, Z = self.robot.to_camera(q_act, face_true)
         if not self.robot.in_view(q_act, face_true):
             return None
+        if self.robot.fx * self.face_width / Z < MIN_FACE_PX:      # too far away to be detected
+            return None
         if self.detect_prob < 1.0 and self.rng.random() > self.detect_prob:
             return None
         u = 0.5 * self.robot.width + self.robot.fx * X / Z
@@ -109,9 +111,10 @@ class FaceEstimator:
 
     # the defaults are those of tracker.TrackerConfig, which passes its own values
     def __init__(self, robot, face_width=FACE_WIDTH, velocity_window=0.3, coast=1.2, lost_after=2.0,
-                 order=1, history=3.0):
+                 order=1, history=3.0, fresh=0.0):
         self.robot = robot
         self.face_width = face_width
+        self.fresh = fresh         # age [s] up to which the velocity is extrapolated in full (latency + one frame)
         self.velocity_window, self.coast, self.lost_after = velocity_window, coast, lost_after
         self.order = order         # 1: constant velocity, 2: constant acceleration (quadratic fit)
         self.accel = np.zeros(3)
@@ -176,14 +179,16 @@ class FaceEstimator:
         if age > self.lost_after:
             return None
         p_last = self.samples[-1][1]
-        if age <= self.coast:
+        fresh = min(self.fresh, age)              # the normal age of the newest detection: full velocity
+        gap = age - fresh                         # beyond it detections are missing
+        if gap <= self.coast:
             # fade the velocity linearly to zero over the coast time; the
             # displacement is the integral of that fading velocity.  The
             # acceleration term (order 2) is only used over the latency-sized
             # ages where it is trustworthy.
-            fade = 1.0 - 0.5 * age / self.coast if self.coast > 0 else 1.0
-            v_now = self.velocity * (1.0 - age / self.coast) if self.coast > 0 else self.velocity
+            fade = 1.0 - 0.5 * gap / self.coast if self.coast > 0 else 1.0
+            v_now = self.velocity * (1.0 - gap / self.coast) if self.coast > 0 else self.velocity
             acc = self.accel * min(age, 0.5)
-            return p_last + self.velocity * age * fade + 0.5 * acc * min(age, 0.5), v_now + acc, age
-        p_hold = p_last + self.velocity * 0.5 * self.coast
+            return p_last + self.velocity * (fresh + gap * fade) + 0.5 * acc * min(age, 0.5), v_now + acc, age
+        p_hold = p_last + self.velocity * (self.fresh + 0.5 * self.coast)
         return p_hold, np.zeros(3), age

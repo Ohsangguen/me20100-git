@@ -70,6 +70,17 @@ class TestCameraModel:
             CameraModel(R, detect_prob=1.5)
 
 
+class TestDetectionRange:
+    def test_a_face_too_small_in_the_image_is_not_detected(self):
+        from perception import MIN_FACE_PX
+        q = R.mid()
+        p, Rc = R.camera_pose(q)
+        far = R.fx * FACE_WIDTH / MIN_FACE_PX                       # distance at which the face is MIN_FACE_PX wide
+        for dist, seen in ((0.9 * far, True), (1.1 * far, False)):
+            cam = CameraModel(R, fps=30.0, latency=0.0)
+            assert (cam.capture(0.0, q, p + dist * Rc[:, 2]) is not None) == seen
+
+
 class TestFaceEstimator:
     def test_reconstruction_inverts_the_camera_model(self):
         # a detection at the known arm pose gives back the true 3-D point
@@ -120,6 +131,24 @@ class TestFaceEstimator:
         assert age == pytest.approx(0.3)
         assert p[1] == pytest.approx(p0[1] + 0.15 + 0.3 * 0.3 * (1 - 0.3 / 2.4))
         assert v[1] == pytest.approx(0.3 * (1 - 0.3 / 1.2))
+
+    def test_full_velocity_over_the_normal_detection_age(self):
+        # with fresh = latency + one frame, an age up to fresh is the normal age of the newest
+        # detection: extrapolate with the full velocity; fade only over the missing time beyond it
+        est = FaceEstimator(R, velocity_window=0.5, coast=1.2, fresh=0.35)
+        est.record_pose(0.0, Q0)
+        p0 = on_axis_point(Q0, 1.0)
+        for k in range(6):
+            t = k * 0.1
+            p = p0 + np.array([0.0, 0.3 * t, 0.0])
+            X, Y, Z = R.to_camera(Q0, p)
+            est.add(Detection(t, 960 + R.fx * X / Z, 540 + R.fy * Y / Z, R.fx * FACE_WIDTH / Z))
+        p, v, _ = est.estimate(0.8)                                        # age 0.3 <= fresh
+        assert p[1] == pytest.approx(p0[1] + 0.15 + 0.3 * 0.3)
+        assert v[1] == pytest.approx(0.3)
+        p, v, _ = est.estimate(1.1)                                        # age 0.6: 0.25 s missing
+        assert p[1] == pytest.approx(p0[1] + 0.15 + 0.3 * (0.35 + 0.25 * (1 - 0.25 / 2.4)))
+        assert v[1] == pytest.approx(0.3 * (1 - 0.25 / 1.2))
 
     def test_lost_after_hold_and_none(self):
         est = FaceEstimator(R, coast=1.0, lost_after=3.0)

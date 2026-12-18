@@ -373,6 +373,7 @@
       this.frames += 1;
       const [X, Y, Z] = this.robot.toCamera(qAct, faceTrue);
       if (!this.robot.inView(qAct, faceTrue)) return null;
+      if (this.robot.fx * this.faceWidth / Z < MIN_FACE_PX) return null;
       if (this.detectProb < 1 && this.rng.random() > this.detectProb) return null;
       let u = 0.5 * this.robot.width + this.robot.fx * X / Z;
       let v = 0.5 * this.robot.height + this.robot.fy * Y / Z;
@@ -395,7 +396,8 @@
       least-squares velocity, extrapolation over the detection age, coast / hold / lost. */
   class FaceEstimator {
     constructor(robot, opts = {}) {
-      const { faceWidth = FACE_WIDTH, velocityWindow = 0.3, coast = 1.2, lostAfter = 2.0, order = 1, history = 3.0 } = opts;
+      const { faceWidth = FACE_WIDTH, velocityWindow = 0.3, coast = 1.2, lostAfter = 2.0, order = 1, history = 3.0, fresh = 0 } = opts;
+      this.fresh = fresh;
       this.robot = robot; this.faceWidth = faceWidth;
       this.velocityWindow = velocityWindow; this.coast = coast; this.lostAfter = lostAfter; this.order = order; this.history = history;
       this.poses = []; this.samples = []; this.lastSeen = null; this.velocity = [0, 0, 0]; this.accel = [0, 0, 0]; this.nDetections = 0;
@@ -465,14 +467,15 @@
       const age = t - this.lastSeen;
       if (age > this.lostAfter) return null;
       const pLast = this.samples[this.samples.length - 1][1];
-      if (age <= this.coast) {
-        const fade = this.coast > 0 ? 1 - 0.5 * age / this.coast : 1;
-        const vNow = this.coast > 0 ? scale(this.velocity, 1 - age / this.coast) : this.velocity.slice();
+      const fresh = Math.min(this.fresh, age), gap = age - fresh;
+      if (gap <= this.coast) {
+        const fade = this.coast > 0 ? 1 - 0.5 * gap / this.coast : 1;
+        const vNow = this.coast > 0 ? scale(this.velocity, 1 - gap / this.coast) : this.velocity.slice();
         const acc = scale(this.accel, Math.min(age, 0.5));
-        const p = add(add(pLast, scale(this.velocity, age * fade)), scale(acc, 0.5 * Math.min(age, 0.5)));
+        const p = add(add(pLast, scale(this.velocity, fresh + gap * fade)), scale(acc, 0.5 * Math.min(age, 0.5)));
         return { p, v: add(vNow, acc), age };
       }
-      return { p: add(pLast, scale(this.velocity, 0.5 * this.coast)), v: [0, 0, 0], age };
+      return { p: add(pLast, scale(this.velocity, this.fresh + 0.5 * this.coast)), v: [0, 0, 0], age };
     }
   }
 
@@ -502,11 +505,12 @@
 
   /** Servo lag + lag of the proportional law itself + `lead` periods. */
   const ACQUIRE_STEPS = 4;    // oracle acquisition: IK iterations per control period
-  const ACQUIRE_SCAN = 20;    // oracle acquisition: coarse-scan postures evaluated per control period
+  const ACQUIRE_SCAN = 20;
+  const MIN_FACE_PX = 40;     // a face narrower than this in the image is not detected    // oracle acquisition: coarse-scan postures evaluated per control period
 
   function predictionHorizon(cfg) {
     const k = cfg.gain * cfg.dt;
-    return cfg.servoTau + cfg.dt * ((1 - k) / k + cfg.lead);
+    return cfg.servoTau + cfg.dt * (1 / k + cfg.lead);
   }
 
   class Tracker {
@@ -525,7 +529,8 @@
       this.acqCandidates = null;
       this.lastTarget = null;
       this.estimator = new FaceEstimator(this.model, { faceWidth: cfg.faceWidth, velocityWindow: cfg.velocityWindow,
-        coast: cfg.coast, lostAfter: cfg.lostAfter, order: cfg.estimatorOrder });
+        coast: cfg.coast, lostAfter: cfg.lostAfter, order: cfg.estimatorOrder,
+        fresh: Math.max(0, cfg.latency + cfg.latencyError) + 1 / cfg.cameraFps });
       this.scanDir = 0; this.scanLevel = 0; this.scanCentre = 0; this.scanAmp = 0; this.scanning = false; this.missTime = 0;
       this.tLastFace = null; this.t = 0;
       this.lastDetection = null; this.lastAge = null;
@@ -1020,10 +1025,11 @@
     rec.times = times;
     for (const t of times) {
       const face = trajectory.position(t);
+      const qNow = tracker.state.qAct.slice();
       const t0 = now();
       const out = stepWorld(tracker, camera, t, face);
       rec.computeMs.push(now() - t0);
-      record(rec, robot, face, out);
+      record(rec, robot, face, out, qNow);
     }
     return rec;
   }
@@ -1037,13 +1043,14 @@
     return tracker.step(face);
   }
 
-  function record(rec, robot, face, out) {
+  /** qNow: the pose at time t, before this period's command acts (the error of time t). */
+  function record(rec, robot, face, out, qNow) {
     rec.face.push(face);
-    rec.qCmd.push(out.qCmd); rec.qAct.push(out.qAct);
-    rec.errorDeg.push(robot.pointingError(out.qAct, face) * DEG);
-    const [y, p] = robot.viewAngles(out.qAct, face);
+    rec.qCmd.push(out.qCmd); rec.qAct.push(qNow);
+    rec.errorDeg.push(robot.pointingError(qNow, face) * DEG);
+    const [y, p] = robot.viewAngles(qNow, face);
     rec.yawDeg.push(y * DEG); rec.pitchDeg.push(p * DEG);
-    rec.inView.push(robot.inView(out.qAct, face));
+    rec.inView.push(robot.inView(qNow, face));
     rec.saturated.push(out.saturated.some(Boolean));
     rec.atLimit.push(out.atLimit.some(Boolean));
     rec.measured.push(out.measured);

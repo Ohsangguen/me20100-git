@@ -42,6 +42,7 @@ LOCK_DEG = 3.0
 MIN_WINDOW = 2.0        # s; a shorter evaluation window is too short to judge a run
 SUCCESS_ERROR_DEG = 3.0      # deg; largest rms pointing error of a successful run
 SUCCESS_OUT_OF_VIEW = 0.01   # largest share of the evaluation window with the face out of view
+MOVING_SPEED = 0.05      # m/s; the face counts as moving above this speed
 MIN_MOVING = 0.5        # s; shortest window for the verdict on the moving part of an extended trajectory
 
 
@@ -77,6 +78,9 @@ class TrackResult:
         late = t >= start
         locked = np.flatnonzero(e < LOCK_DEG)
         est_err = np.linalg.norm(self.face_est - self.face, axis=1) if self.face_est is not None else None
+        speed = np.linalg.norm(np.diff(self.face, axis=0), axis=1) / np.maximum(np.diff(t), 1e-12)
+        moving = np.append(speed, speed[-1] if speed.size else 0.0) > MOVING_SPEED
+        view_err = e[late & self.in_view]
         return dict(
             rms_error_deg=float(np.sqrt(np.mean(e ** 2))),
             max_error_deg=float(e.max()),
@@ -86,6 +90,8 @@ class TrackResult:
             out_of_view=float(1.0 - self.in_view.mean()),
             settled_out_of_view=float(1.0 - self.in_view[late].mean()) if late.any() else float("nan"),
             eval_window=float(t[-1] - t[late][0]) if late.any() else 0.0,
+            moving_share=float(moving[late].mean()) if late.any() else float("nan"),
+            settled_error_in_view_deg=float(np.sqrt(np.mean(view_err ** 2))) if view_err.size else float("nan"),
             saturated=float(self.saturated.mean()),
             at_limit=float(self.at_limit.mean()),
             detected=float(self.measured.mean()),
@@ -151,6 +157,7 @@ def run(trajectory, config=None, robot=None, q0=None):
     comp = np.zeros(n)
     for k, t in enumerate(times):
         face[k] = trajectory.position(t)
+        q_now = tracker.state.q_act.copy()                       # the pose at time t, before this period's command acts
         t0 = time.perf_counter()
         if camera is not None:
             camera.capture(t, tracker.state.q_act, face[k])      # the frame shows the state at the start of the period
@@ -158,7 +165,7 @@ def run(trajectory, config=None, robot=None, q0=None):
         else:
             out = tracker.step(face[k])
         comp[k] = 1000.0 * (time.perf_counter() - t0)
-        q_cmd[k], q_act[k] = out["q_cmd"], out["q_act"]
+        q_cmd[k], q_act[k] = out["q_cmd"], q_now
         err[k] = math.degrees(robot.pointing_error(q_act[k], face[k]))
         y, p = robot.view_angles(q_act[k], face[k])
         yaw[k], pitch[k] = math.degrees(y), math.degrees(p)

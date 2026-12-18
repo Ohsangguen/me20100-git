@@ -55,12 +55,14 @@ def _one(task):
         kw.update({key: v for key, v in REAL.items() if key not in ("latency", "camera_fps", "servo_tau")})
     res = run(tr, TrackerConfig(**kw), q0=q0)
     m = res.metrics()
+    moving_part = res.metrics(eval_from=tr.params.get("hold_before", 0.0))
     return dict(index=k, kind=tr.kind, max_speed=round(tr.max_speed(), 3), duration=round(tr.duration, 2),
                 strategy=strategy, servo_tau=tau, rate=rate, noise_std=noise, dropout=dropout,
                 perception=perception, latency=latency, fps=fps,
                 **{key: round(v, 4) if isinstance(v, float) else v for key, v in m.items()},
                 success=int(res.success()), in_view=int(res.kept_in_view()),
-                success_moving=int(res.success_moving(tr.params.get("hold_before", 0.0))))
+                success_moving=int(res.success_moving(tr.params.get("hold_before", 0.0))),
+                moving_share_moving_part=round(moving_part["moving_share"], 4))
 
 
 def run_benchmark(n=200, seed=2026, strategies=("ik", "jacobian", "predictive"), taus=(0.0, 0.05, 0.1),
@@ -91,7 +93,7 @@ def run_benchmark(n=200, seed=2026, strategies=("ik", "jacobian", "predictive"),
 
     lines = [f"Benchmark: n={n} trajectories per cell, seed={seed}, perception={perception}"
              + (f", noise={noise} m, dropout={dropout}" if perception == "oracle" else "")
-             + (" (real SO-101 settings: 45 deg/s, 250 deg/s^2, pixel noise 8 px, detection 90 %)" if real else "")
+             + (" (settings of the real-arm experiment: 45 deg/s, 250 deg/s^2, pixel noise 8 px, detection 90 %)" if real else "")
              + (f", trajectories held to >= {min_duration:.0f} s" if min_duration else "")
              + (", camera pointed at the face at t = 0" if start_in_view else ""),
              f"  success = one second after the face is first in view: out of view <= {100 * SUCCESS_OUT_OF_VIEW:.0f} % "
@@ -99,6 +101,8 @@ def run_benchmark(n=200, seed=2026, strategies=("ik", "jacobian", "predictive"),
              "  in view = the weaker goal: out of view <= 1 % in the same window, whatever the pointing error",
              "  moving  = the success verdict on the moving part only: the window starts no earlier than the end of the",
              "            stand-still phase put in front of a short trajectory (window of at least 0.5 s)",
+             f"  the face moves (> 0.05 m/s) in {100 * _mean(r['moving_share'] for r in rows):.0f} % of the evaluation window on average "
+             f"(moving part: {100 * _mean(r['moving_share_moving_part'] for r in rows):.0f} %; the rest are stops inside the trajectories)",
              "", f"  {'strategy':11s} {'tau [ms]':>8s} {'rate [Hz]':>9s} {'lat [ms]':>8s} {'fps':>5s} {'success':>8s} {'moving':>8s} {'in view':>8s} "
              f"{'rms err':>8s} {'settled':>8s} {'max err':>8s} {'out of view*':>12s} {'saturated':>10s} "
              f"{'acquire':>8s} {'ms/period':>10s}"]

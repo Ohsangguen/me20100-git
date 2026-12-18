@@ -151,18 +151,28 @@ class TestTracking:
 
     def test_constant_velocity_lag_of_the_proportional_law(self):
         # resolved-rate control that removes a fraction kappa = K dt of the error per period,
-        # behind a target moving at angular rate w (ideal servos, no limits): the error
-        # recorded after each correction settles at e = e (1 - kappa) + w dt (1 - kappa),
-        # i.e. e = w (1 - kappa) / K.  Checked where the face crosses the centre line,
-        # with w = v / (distance camera - face); kappa = 1 leaves no steady error
+        # behind a target moving at angular rate w (ideal servos, no limits).  The error of
+        # time t (pose at t against face at t) obeys e(t + dt) = e(t) (1 - kappa) + w dt,
+        # so it settles at e = w dt / kappa = w / K; even kappa = 1 lags one period, w dt.
+        # Checked where the face crosses the centre line, with w = v / (distance camera - face)
         tr = line([1.0, -0.5, 0.5], [1.0, 0.5, 0.5], speed=0.4, pause=0.5)
         for gain in (8.0, 15.0, 30.0):
             cfg = TrackerConfig(strategy="jacobian", gain=gain, servo_tau=0.0, max_velocity=1e6, k_level=0.0)
             res = run(tr, cfg)
             k = int(np.argmin(np.abs(res.face[:, 1])))
             omega = 0.4 / np.linalg.norm(res.face[k] - R.camera_pose(res.q_act[k])[0])
-            expected = math.degrees(omega * (1.0 - gain * cfg.dt) / gain)
-            assert res.error_deg[k] == pytest.approx(expected, rel=0.03, abs=0.01)
+            assert res.error_deg[k] == pytest.approx(math.degrees(omega / gain), rel=0.03, abs=0.01)
+
+    def test_error_is_the_pose_at_t_against_the_face_at_t(self):
+        # the recorded pose of period k is the one before the command of period k acts,
+        # i.e. the pose that the command of period k - 1 produced
+        tr = line([1.0, -0.5, 0.5], [1.0, 0.5, 0.5], 0.8)
+        q0 = R.mid()
+        res = run(tr, TrackerConfig(strategy="ik", servo_tau=0.0), q0=q0)
+        assert res.q_act[0] == pytest.approx(q0)                                  # nothing has acted at t = 0
+        assert res.q_act[1:] == pytest.approx(res.q_cmd[:-1])                     # ideal servo: q(t + dt) = command of t
+        k = len(res.times) // 2
+        assert res.error_deg[k] == pytest.approx(math.degrees(R.pointing_error(res.q_cmd[k - 1], res.face[k])))
 
     def test_prediction_removes_most_of_the_lag(self):
         tr = lateral([0.9, 0.0, 0.5], 0.4, 2.0, 6.0)
@@ -172,17 +182,22 @@ class TestTracking:
 
     def test_ideal_servo_without_lag_makes_jacobian_and_predictive_equal(self):
         tr = line([1.0, -0.5, 0.5], [1.0, 0.5, 0.5], speed=0.5)
-        # kappa = 1 removes the whole error every period, so the control law
-        # has no lag of its own and the prediction horizon is zero
-        a = run(tr, TrackerConfig(strategy="jacobian", servo_tau=0.0, kappa=1.0, lead=0.0))
-        b = run(tr, TrackerConfig(strategy="predictive", servo_tau=0.0, kappa=1.0, lead=0.0))
-        assert TrackerConfig(servo_tau=0.0, kappa=1.0, lead=0.0).prediction_horizon == 0.0
-        assert a.q_cmd == pytest.approx(b.q_cmd)
+        # limiting case: ideal servos and kappa = 1.  The law removes the whole error of
+        # time t, so it lags exactly one period, w dt; the predictive strategy aims one
+        # period ahead (horizon dt) and has no steady error left
+        cfg = dict(servo_tau=0.0, kappa=1.0, lead=0.0, max_velocity=1e6, k_level=0.0)
+        a = run(tr, TrackerConfig(strategy="jacobian", **cfg))
+        b = run(tr, TrackerConfig(strategy="predictive", **cfg))
+        assert TrackerConfig(servo_tau=0.0, kappa=1.0, lead=0.0).prediction_horizon == pytest.approx(1 / 30)
+        k = int(np.argmin(np.abs(a.face[:, 1])))
+        omega = 0.5 / np.linalg.norm(a.face[k] - R.camera_pose(a.q_act[k])[0])
+        assert a.error_deg[k] == pytest.approx(math.degrees(omega / 30), rel=0.03)
+        assert b.error_deg[k] < 0.02
 
     def test_prediction_horizon_formula(self):
-        # kappa = 0.5 at 30 Hz: control-law lag dt (1 - 0.5) / 0.5 = one period
+        # kappa = 0.5 at 30 Hz: control-law lag dt / 0.5 = two periods
         cfg = TrackerConfig(servo_tau=0.05, kappa=0.5, dt=1 / 30, lead=0.0)
-        assert cfg.prediction_horizon == pytest.approx(0.05 + 1 / 30)
+        assert cfg.prediction_horizon == pytest.approx(0.05 + 2 / 30)
         assert cfg.gain == pytest.approx(0.5 * 30)
         with pytest.raises(ValueError):
             TrackerConfig(gain=100.0, dt=1 / 30)          # gain * dt = 3.3 > 2: unstable
@@ -212,8 +227,8 @@ class TestControllerServoModel:
         from tracker import TrackerConfig
         base = TrackerConfig(strategy="predictive", dt=1 / 30, servo_tau=0.2)
         wrong = TrackerConfig(strategy="predictive", dt=1 / 30, servo_tau=0.2, tau_model=0.08)
-        assert base.prediction_horizon == pytest.approx(0.2 + 1 / 30)            # tau + dt (1 - 0.5) / 0.5
-        assert wrong.prediction_horizon == pytest.approx(0.08 + 1 / 30)
+        assert base.prediction_horizon == pytest.approx(0.2 + 2 / 30)            # tau + dt / 0.5
+        assert wrong.prediction_horizon == pytest.approx(0.08 + 2 / 30)
         assert base.prediction_horizon - wrong.prediction_horizon == pytest.approx(0.12)
 
     def test_identified_lag_tracks_better_than_the_assumed_one(self):
