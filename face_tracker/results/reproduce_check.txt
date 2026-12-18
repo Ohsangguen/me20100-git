@@ -1,0 +1,14 @@
+benchmark_camera_inview_lat0_fps30_seed2026.csv  3 rows re-run, 0 differing fields
+benchmark_camera_inview_lat0_seed2026.csv        3 rows re-run, 0 differing fields
+benchmark_camera_seed2026.csv                    3 rows re-run, 0 differing fields
+benchmark_camera_seed2027.csv                    3 rows re-run, 0 differing fields
+benchmark_inview_seed2026.csv                    3 rows re-run, 0 differing fields
+benchmark_noisy_seed2026.csv                     3 rows re-run, 0 differing fields
+benchmark_real_inview_lat100_seed2026.csv        3 rows re-run, 0 differing fields
+benchmark_real_inview_seed2026.csv               3 rows re-run, 0 differing fields
+benchmark_real_seed2026.csv                      3 rows re-run, 0 differing fields
+benchmark_real_tau_seed2026.csv                  3 rows re-run, 0 differing fields
+benchmark_real_tau_seed2027.csv                  3 rows re-run, 0 differing fields
+benchmark_seed2026.csv                           3 rows re-run, 0 differing fields
+benchmark_seed2027.csv                           3 rows re-run, 0 differing fields
+39 rows re-run, 0 differing fields (compute_ms, a wall-clock time, not compared)

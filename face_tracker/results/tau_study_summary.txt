@@ -1,23 +1,24 @@
 Effect of the identified servo time constant on tracking (100 random trajectories, seed 2026, predictive strategy,
 30 Hz, true servo tau = 0.20 s, camera starts on the face).  settled rms = rms pointing error from 1 s after
-the face is first in view, mean over trajectories.  'paired' = trajectories on which the identified tau is better.
+the face is first in view, mean over trajectories.  'paired' = trajectories on which the identified tau is better
+(sign test p) and trajectories that turn to success / to failure with it (exact McNemar p).
 in view = runs in which the face stays in the image (out of view <= 1 %), whatever the pointing error.
 
 case                                      controller tau  success  in view  settled rms   median    slow faces (<= 0.5 m/s): success, in view
 oracle, servo limits of the real arm     0.08 s (assumed)      36%      76%       9.52°    4.21°           68%, 95% (4.36°, n=37)
 oracle, servo limits of the real arm       0.20 s (PINN)      48%      78%       8.84°    3.22°           89%, 97% (3.15°, n=37)
-                                         paired: better on 71 of 100, mean reduction +0.68°
+                                         paired: better on 71 of 100 (p<0.001), mean reduction +0.68°; success +12 -0 (p<0.001)
 
 oracle, fast servos (3 rad/s)            0.08 s (assumed)      55%      97%       4.55°    2.80°           70%, 97% (3.79°, n=37)
 oracle, fast servos (3 rad/s)              0.20 s (PINN)      84%      96%       2.79°    1.25°           97%, 97% (2.23°, n=37)
-                                         paired: better on 93 of 100, mean reduction +1.76°
+                                         paired: better on 93 of 100 (p<0.001), mean reduction +1.76°; success +30 -1 (p<0.001)
 
 camera, experiment settings, latency 0.1 s 0.08 s (assumed)      22%      71%      13.28°    7.10°           51%, 95% (7.87°, n=37)
 camera, experiment settings, latency 0.1 s   0.20 s (PINN)      25%      70%      13.65°    7.15°           62%, 92% (7.64°, n=37)
-                                         paired: better on 46 of 100, mean reduction -0.37°
+                                         paired: better on 46 of 100 (p=0.547), mean reduction -0.37°; success +4 -1 (p=0.375)
 
 camera, experiment settings, latency 0.3 s 0.08 s (assumed)       9%      62%      16.70°   11.15°           22%, 84% (9.47°, n=37)
 camera, experiment settings, latency 0.3 s   0.20 s (PINN)      10%      60%      16.96°   11.31°           24%, 84% (10.08°, n=37)
-                                         paired: better on 39 of 100, mean reduction -0.26°
+                                         paired: better on 39 of 100 (p=0.035), mean reduction -0.26°; success +2 -1 (p=1.000)
 
-total wall time 168 s (800 runs in parallel processes)
+total wall time 105 s (800 runs in parallel processes)
