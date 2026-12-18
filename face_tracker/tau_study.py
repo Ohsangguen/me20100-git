@@ -1,7 +1,7 @@
 """Does the servo time constant identified by the PINN make the arm track better?
 
 The real servo has tau = 0.20 s (pinn_servo.py).  The predictive strategy aims
-tau + dt (1 - kappa) / kappa ahead, so it needs tau.  This script tracks the
+tau + dt / kappa ahead, so it needs tau.  This script tracks the
 same random face trajectories with a world whose servos have tau = 0.20 s and
 a controller that believes
     0.08 s   the value assumed before the identification
@@ -22,8 +22,8 @@ TAU_REAL, TAU_ASSUMED = 0.20, 0.08
 CASES = {
     "oracle, servo limits of the real arm": dict(perception="oracle", max_velocity=math.radians(45), max_accel=math.radians(250)),
     "oracle, fast servos (3 rad/s)": dict(perception="oracle"),
-    "camera, real settings, latency 0.1 s": dict(perception="camera", latency=0.1, real=True),
-    "camera, real settings, latency 0.3 s": dict(perception="camera", latency=0.3, real=True),
+    "camera, experiment settings, latency 0.1 s": dict(perception="camera", latency=0.1, real=True),
+    "camera, experiment settings, latency 0.3 s": dict(perception="camera", latency=0.3, real=True),
 }
 
 

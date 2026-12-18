@@ -32,11 +32,8 @@ VARIANTS = {
     "field of view believed 10 % larger": dict(fov_scale=1.1),
     "camera mounting believed tilted by 2 deg": dict(mount_error_deg=2.0),
     "camera mounting believed tilted by 5 deg": dict(mount_error_deg=5.0),
-    "latency believed 0.03 s shorter": dict(latency_error=-0.03),
-    "latency believed 0.03 s longer": dict(latency_error=0.03),
-    "latency believed 0.1 s shorter (no compensation)": dict(latency_error=-0.1),
-    "latency believed 0.1 s longer": dict(latency_error=0.1),
-    "latency believed 0.2 s longer": dict(latency_error=0.2),
+    **{f"latency believed {abs(e):.2f} s {'shorter' if e < 0 else 'longer'}" + (" (no compensation)" if e == -0.1 else ""):
+       dict(latency_error=e) for e in (-0.1, -0.07, -0.05, -0.03, 0.03, 0.04, 0.05, 0.07, 0.1, 0.2)},
 }
 
 

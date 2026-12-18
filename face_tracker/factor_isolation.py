@@ -1,6 +1,6 @@
 """Which of the real-arm limitations decides tracking success?
 
-The real settings (tracker.REAL: slow servos, servo lag, 18 fps, pixel noise,
+The settings of the real-arm experiment (tracker.REAL: slow servos, servo lag, 18 fps, pixel noise,
 missed detections, 0.3 s detection latency) are applied together, then one
 factor at a time is idealised.  The trajectories are the slow ones (max face
 speed <= 0.5 m/s) among the 100 random trajectories of each of the two
@@ -29,7 +29,8 @@ SEEDS = (2026, 2027)
 N = 100
 MAX_SPEED = 0.5
 VARIANTS = {
-    "real settings (latency 0.3 s)": {},
+    "experiment settings (latency 0.3 s)": {},
+    "servo speed and detection rate as logged (90 deg/s, 10 fps)": dict(max_velocity=math.radians(90), camera_fps=10.0, detect_prob=1.0),
     "fast servos (3 rad/s, no acceleration limit)": dict(max_velocity=3.0, max_accel=None),
     "no servo lag (tau = 0)": dict(servo_tau=0.0),
     "30 fps": dict(camera_fps=30.0),
@@ -63,7 +64,8 @@ def _one(task):
     tr = trajectory(seed, k)
     q0 = solve_pointing(robot, robot.mid(), tr.position(0.0)).q
     res = run(tr, TrackerConfig(strategy="predictive", perception="camera", **{**REAL, **VARIANTS[name]}), q0=q0)
-    return name, seed, int(res.success()), int(res.kept_in_view()), res.metrics()["settled_error_deg"]
+    m = res.metrics()
+    return name, seed, int(res.success()), int(res.kept_in_view()), m["settled_error_deg"], m["settled_error_in_view_deg"]
 
 
 def main():
@@ -73,19 +75,21 @@ def main():
     with Pool() as pool:
         rows = pool.map(_one, [(name, seed, k) for name in VARIANTS for seed, k in cases], chunksize=4)
     n = len(cases)
-    lines = [f"Factor isolation: predictive strategy, camera perception, real settings (servo tau {REAL['servo_tau']:.2f} s), 30 Hz;",
+    lines = [f"Factor isolation: predictive strategy, camera perception, experiment settings (servo tau {REAL['servo_tau']:.2f} s), 30 Hz;",
              f"{n} random trajectories with max face speed <= {MAX_SPEED} m/s among the {N} of each benchmark seed "
              f"({', '.join(f'seed {s}: {c}' for s, c in per_seed.items())}; held to >= 10 s),",
-             "camera pointed at the face at t = 0.  One factor is changed per row.  95 % = Wilson interval of the success rate.", "",
+             "camera pointed at the face at t = 0.  One factor is changed per row.  95 % = Wilson interval of the success rate.",
+             "rms in view = settled rms over the periods with the face in the image (comparable to the real logs, which only",
+             "hold an error while the face is detected).", "",
              f"{'variant':46s} {'success':>8s} {'rate':>6s} {'95 % interval':>15s} " + " ".join(f"{'seed ' + str(s):>10s}" for s in SEEDS)
-             + f" {'in view':>8s} {'mean settled rms':>18s}"]
+             + f" {'in view':>8s} {'mean settled rms':>18s} {'rms in view':>12s}"]
     for name in VARIANTS:
         cell = [r for r in rows if r[0] == name]
         ok, view = sum(r[2] for r in cell), sum(r[3] for r in cell)
         lo, hi = wilson(ok, n)
         by_seed = " ".join(f"{sum(r[2] for r in cell if r[1] == s):>6d}/{per_seed[s]:<3d}" for s in SEEDS)
         lines.append(f"{name:46s} {ok:>4d}/{n:<3d} {100 * ok / n:5.0f}% {lo:6.0f} to {hi:3.0f}% {by_seed} {view:>4d}/{n:<3d} "
-                     f"{np.mean([r[4] for r in cell]):14.2f} deg")
+                     f"{np.mean([r[4] for r in cell]):14.2f} deg {np.nanmean([r[5] for r in cell]):8.2f} deg")
     lines += ["", f"total wall time {time.time() - t_start:.0f} s ({len(VARIANTS) * n} runs in parallel processes)"]
     text = "\n".join(lines) + "\n"
     print(text, end="")
