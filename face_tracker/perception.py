@@ -21,6 +21,7 @@ velocity and extrapolates over the latency).  Both are deterministic for a
 given seed.
 """
 
+import bisect
 from dataclasses import dataclass
 
 import numpy as np
@@ -132,11 +133,22 @@ class FaceEstimator:
             self.poses.pop(0)
 
     def pose_at(self, t):
-        """Joint reading nearest to time t (the real servos report their
-        position; the controller stores it every period)."""
+        """Joint angles at time t, interpolated linearly between the two
+        stored readings around t (the real servos report their position;
+        the controller stores it every period)."""
         if not self.poses:
             raise RuntimeError("no joint readings recorded yet")
-        return min(self.poses, key=lambda r: abs(r[0] - t))[1]
+        i = bisect.bisect_left(self.poses, t, key=lambda r: r[0])     # first reading at or after t
+        if i < len(self.poses) and abs(self.poses[i][0] - t) < 1e-9:
+            return self.poses[i][1]
+        if i > 0 and abs(self.poses[i - 1][0] - t) < 1e-9:
+            return self.poses[i - 1][1]
+        if i == 0:
+            return self.poses[0][1]
+        if i == len(self.poses):
+            return self.poses[-1][1]
+        (t0, q0), (t1, q1) = self.poses[i - 1], self.poses[i]
+        return q0 + (t - t0) / (t1 - t0) * (q1 - q0)
 
     # -- detections ------------------------------------------------------------
     def add(self, det):

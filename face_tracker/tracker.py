@@ -437,7 +437,7 @@ class Tracker:
             # "should see it but don't": the estimate lies inside the current
             # image, yet no detection has arrived for several frame periods
             # beyond the latency -> the estimate is wrong, treat the face as lost
-            stale = e[2] > cfg.latency + 2.0 / cfg.camera_fps
+            stale = e[2] > max(0.0, cfg.latency + cfg.latency_error) + 2.0 / cfg.camera_fps
             if stale and self.model.in_view(st.q_act, e[0]):
                 self.miss_time += cfg.dt
             else:

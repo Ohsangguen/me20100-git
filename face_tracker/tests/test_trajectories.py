@@ -5,7 +5,7 @@ import math
 import numpy as np
 import pytest
 
-from trajectories import (X_RANGE, Y_RANGE, Z_RANGE, approach, bob, circle, from_csv, lateral, line,
+from trajectories import (X_RANGE, Y_RANGE, Z_RANGE, approach, bob, circle, from_csv, lateral, line, pad,
                           random_trajectory, static, stop_go, wander, waypoints)
 
 
@@ -39,6 +39,14 @@ def test_stop_go_moves_in_steps():
     assert tr.position(1.6) == pytest.approx([0.8, 0.6, 0.5])         # second move
     assert tr.position(10.0) == pytest.approx([0.8, 0.8, 0.5])
     assert tr.max_speed() == pytest.approx(1.0, rel=1e-3)
+
+
+def test_pad_stands_still_before_and_after():
+    tr = pad(line([1.0, -0.5, 0.5], [1.0, 0.5, 0.5], 0.5, pause=0.0), 1.0, 0.5)
+    assert tr.duration == pytest.approx(3.5)
+    assert tr.position(0.5) == pytest.approx([1.0, -0.5, 0.5])
+    assert tr.position(2.0) == pytest.approx([1.0, 0.0, 0.5])
+    assert tr.position(3.3) == pytest.approx([1.0, 0.5, 0.5])
 
 
 def test_circle_radius_and_speed():

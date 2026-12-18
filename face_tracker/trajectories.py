@@ -195,8 +195,8 @@ def from_csv(path):
         raise ValueError(f"{path}: non-numeric value ({exc})") from None
     if not np.all(np.isfinite(times)) or not np.all(np.isfinite(pts)):
         raise ValueError(f"{path}: NaN or inf in the data")
-    if np.any(np.diff(times) < 0):
-        raise ValueError(f"{path}: times must not decrease")
+    if np.any(np.diff(times) <= 0):
+        raise ValueError(f"{path}: times must increase (no repeated or decreasing time)")
     if times[-1] <= times[0]:
         raise ValueError(f"{path}: the trajectory needs at least two distinct times")
     t0 = times[0]
@@ -206,6 +206,15 @@ def from_csv(path):
         return np.array([np.interp(t, times, pts[:, k]) for k in range(3)])
 
     return Trajectory("csv", float(times[-1]), pos, dict(path=path, rows=len(rows), t0=float(t0)))
+
+
+def pad(trajectory, before, after):
+    """The same trajectory with the face standing still for `before`
+    seconds at its start and `after` seconds at its end."""
+    d = trajectory.duration
+    return Trajectory(trajectory.kind, before + d + after,
+                      lambda t: trajectory.position(min(max(0.0, t - before), d)),
+                      dict(trajectory.params, pause=before))
 
 
 def extend(trajectory, min_duration):

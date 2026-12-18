@@ -147,9 +147,11 @@ def test_real_log_statistics(tmp_path, monkeypatch):
         assert 0 < s["rms_angle"] < 35 and s["pan"]["cmd_max"] > 0
 
 
-def test_success_needs_an_evaluation_window_of_two_seconds(capsys):
-    # a 1.2 s trajectory leaves no time to judge the tracking: not a SUCCESS, and the reason is printed
-    main(["track", "--trajectory", "circle", "--speed", "1.5", "--strategy", "predictive"])
+def test_success_needs_an_evaluation_window_of_two_seconds(capsys, tmp_path):
+    # a 2.5 s trajectory leaves 1.5 s to judge the tracking: not a SUCCESS, and the reason is printed
+    short_csv = tmp_path / "short.csv"
+    short_csv.write_text("t,x,y,z\n0,1.0,0.0,0.5\n2.5,1.0,0.3,0.5\n", encoding="utf-8")
+    main(["track", "--csv", str(short_csv), "--strategy", "predictive"])
     out = capsys.readouterr().out
     assert "result: FAIL" in out and "too short to judge" in out
     short = run(line([1.0, -0.2, 0.5], [1.0, 0.2, 0.5], 0.4, pause=0.5), TrackerConfig(strategy="predictive"))

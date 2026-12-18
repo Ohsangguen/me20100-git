@@ -52,7 +52,8 @@ def test_csv_loader_accepts_grader_formats(tmp_path):
 @pytest.mark.parametrize("text,msg", [
     ("t,x,y\n0,1,0\n1,1,0\n", "missing"),
     ("t,x,y,z\n0,1,0,0.5\n1,abc,0,0.5\n", "non-numeric"),
-    ("t,x,y,z\n1,1,0,0.5\n0,1,0,0.5\n", "decrease"),
+    ("t,x,y,z\n1,1,0,0.5\n0,1,0,0.5\n", "increase"),
+    ("t,x,y,z\n0,1,0,0.5\n0,1.2,0,0.5\n1,1,0,0.5\n", "increase"),    # two positions at one time
     ("t,x,y,z\n", "no data"),
 ])
 def test_csv_loader_rejects_bad_files(tmp_path, text, msg):

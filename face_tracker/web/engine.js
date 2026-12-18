@@ -407,10 +407,17 @@
       while (this.poses.length && t - this.poses[0][0] > this.history) this.poses.shift();
     }
     poseAt(t) {
-      if (!this.poses.length) throw new Error("no joint readings recorded yet");
-      let best = this.poses[0];
-      for (const r of this.poses) if (Math.abs(r[0] - t) < Math.abs(best[0] - t)) best = r;
-      return best[1];
+      const P = this.poses;
+      if (!P.length) throw new Error("no joint readings recorded yet");
+      let i = 0;
+      while (i < P.length && P[i][0] < t) i++;                       // first reading at or after t
+      if (i < P.length && Math.abs(P[i][0] - t) < 1e-9) return P[i][1];
+      if (i > 0 && Math.abs(P[i - 1][0] - t) < 1e-9) return P[i - 1][1];
+      if (i === 0) return P[0][1];
+      if (i === P.length) return P[P.length - 1][1];
+      const [t0, q0] = P[i - 1], [t1, q1] = P[i];
+      const w = (t - t0) / (t1 - t0);
+      return q0.map((v, k) => v + w * (q1[k] - v));
     }
     add(det) {
       const q = this.poseAt(det.tCapture);
@@ -763,7 +770,7 @@
       }
       let e = est.estimate(t);
       if (e !== null) {
-        const stale = e.age > cfg.latency + 2 / cfg.cameraFps;
+        const stale = e.age > Math.max(0, cfg.latency + cfg.latencyError) + 2 / cfg.cameraFps;
         if (stale && this.model.inView(st.qAct, e.p)) this.missTime += cfg.dt; else this.missTime = 0;
         if (this.missTime > cfg.lostConfirm) { est.lastSeen = null; est.samples.length = 0; e = null; }
       }
@@ -947,6 +954,13 @@
     return waypoints(rng);
   }
 
+  /** Stand still for `before` s at the start and `after` s at the end (same as trajectories.pad). */
+  function pad(tr, before, after) {
+    const d = tr.duration;
+    return makeTrajectory(tr.kind, before + d + after, (t) => tr.position(Math.min(Math.max(0, t - before), d)),
+      Object.assign({}, tr.params, { pause: before }));
+  }
+
   /** Stand still first so the trajectory lasts at least minDuration (same as trajectories.extend). */
   function extend(tr, minDuration) {
     if (tr.duration >= minDuration) return tr;
@@ -966,7 +980,7 @@
     }
     const rows = lines.slice(1).map((l) => l.split(",")).map((f) => [idx.t, idx.x, idx.y, idx.z].map((i) => parseFloat(f[i])));
     if (rows.some((r) => r.some((v) => !isFinite(v)))) throw new Error("csv: non-numeric value");
-    for (let i = 1; i < rows.length; i++) if (rows[i][0] < rows[i - 1][0]) throw new Error("csv: times must not decrease");
+    for (let i = 1; i < rows.length; i++) if (rows[i][0] <= rows[i - 1][0]) throw new Error("csv: times must increase (no repeated or decreasing time)");
     const t0 = rows[0][0];
     const times = rows.map((r) => r[0] - t0);
     const duration = times[times.length - 1];
@@ -990,7 +1004,7 @@
       case "line": return line([1.0, -0.8, 0.5], [1.0, 0.8, 0.5], speed);
       case "lateral": return lateral([0.9, 0.0, 0.5], 0.5, 2 * Math.PI * 0.5 / speed, duration);
       case "stop_go": return stopGo([0.9, -0.6, 0.5], [0.0, 0.4, 0.0], speed);
-      case "circle": return circle([0, 0], 0.9, speed, 0.5, Math.min(duration, 1.0 * 0.9 / speed * 2), -1.0);
+      case "circle": return pad(circle([0, 0], 0.9, speed, 0.5, Math.min(duration, 1.0 * 0.9 / speed * 2), -1.0), 1.0, 1.0);
       case "waypoints": return waypoints(rng, 5, speed);
       case "approach": return approach([0.95, 0.0, 0.5], 0.45, 2 * Math.PI * 0.45 / speed, duration, 0.15);
       case "bob": return bob([0.9, 0.0, 0.5], 0.35, 2 * Math.PI * 0.35 / speed, duration);
@@ -1102,7 +1116,7 @@
     dampedPseudoInverse, ikStep, coarseStart, coarseCandidates, solvePointing,
     CameraModel, FaceEstimator,
     STRATEGIES, PERCEPTIONS, makeConfig, predictionHorizon, Tracker,
-    trajectories: { static: staticFace, line, lateral, stopGo, circle, waypoints, approach, bob, wander, randomTrajectory, extend, fromCsvText, preset,
+    trajectories: { static: staticFace, line, lateral, stopGo, circle, waypoints, approach, bob, wander, randomTrajectory, extend, pad, fromCsvText, preset,
       X_RANGE, Y_RANGE, Z_RANGE },
     simulate, stepWorld, newRecord, record, metrics, isSuccess, MIN_WINDOW, timeGrid,
     vec: { add, sub, scale, dot, cross, norm, mv3, tr3, mul3, mul4, posOf, rotOf, transform },

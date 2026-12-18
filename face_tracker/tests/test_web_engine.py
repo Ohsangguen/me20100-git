@@ -52,8 +52,8 @@ def python_trajectory(kind, speed, duration, seed):
     if kind == "stop_go":
         return traj.stop_go([0.9, -0.6, 0.5], [0.0, 0.4, 0.0], speed)
     if kind == "circle":
-        return traj.circle([0.0, 0.0], 0.9, speed, 0.5, duration=min(duration, 1.0 * 0.9 / speed * 2),
-                           start_angle=-1.0)
+        return traj.pad(traj.circle([0.0, 0.0], 0.9, speed, 0.5, duration=min(duration, 1.0 * 0.9 / speed * 2),
+                                    start_angle=-1.0), 1.0, 1.0)
     if kind == "approach":
         return traj.approach([0.95, 0.0, 0.5], 0.45, 2 * math.pi * 0.45 / speed, duration, drift=0.15)
     if kind == "bob":

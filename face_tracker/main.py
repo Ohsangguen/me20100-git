@@ -61,8 +61,8 @@ def build_trajectory(args):
     if args.trajectory == "stop_go":
         return traj.stop_go([0.9, -0.6, 0.5], [0.0, 0.4, 0.0], speed)
     if args.trajectory == "circle":
-        return traj.circle([0.0, 0.0], 0.9, speed, 0.5, duration=min(args.duration, 1.0 * 0.9 / speed * 2),
-                           start_angle=-1.0)
+        return traj.pad(traj.circle([0.0, 0.0], 0.9, speed, 0.5, duration=min(args.duration, 1.0 * 0.9 / speed * 2),
+                                    start_angle=-1.0), 1.0, 1.0)
     if args.trajectory == "waypoints":
         return traj.waypoints(rng, speed=speed)
     if args.trajectory == "approach":

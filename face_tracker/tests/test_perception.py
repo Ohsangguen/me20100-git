@@ -132,6 +132,18 @@ class TestFaceEstimator:
         assert p[1] == pytest.approx(p0[1] + 0.15 + 0.3 * 0.3 * (1 - 0.3 / 2.4))
         assert v[1] == pytest.approx(0.3 * (1 - 0.3 / 1.2))
 
+    def test_capture_pose_is_interpolated_between_joint_readings(self):
+        # a detection captured between two control periods is reconstructed with the joint
+        # angles interpolated to its capture time, not with the nearest reading
+        est = FaceEstimator(R)
+        q1 = Q0 + 0.03
+        est.record_pose(0.0, Q0)
+        est.record_pose(1 / 30, q1)
+        assert est.pose_at(0.01) == pytest.approx(Q0 + 0.3 * 0.03)
+        assert est.pose_at(0.02) == pytest.approx(Q0 + 0.6 * 0.03)
+        assert est.pose_at(1 / 30) == pytest.approx(q1)
+        assert est.pose_at(-1.0) == pytest.approx(Q0) and est.pose_at(5.0) == pytest.approx(q1)
+
     def test_full_velocity_over_the_normal_detection_age(self):
         # with fresh = latency + one frame, an age up to fresh is the normal age of the newest
         # detection: extrapolate with the full velocity; fade only over the missing time beyond it
