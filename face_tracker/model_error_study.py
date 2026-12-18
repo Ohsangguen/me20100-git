@@ -33,7 +33,7 @@ VARIANTS = {
     "camera mounting believed tilted by 2 deg": dict(mount_error_deg=2.0),
     "camera mounting believed tilted by 5 deg": dict(mount_error_deg=5.0),
     **{f"latency believed {abs(e):.2f} s {'shorter' if e < 0 else 'longer'}" + (" (no compensation)" if e == -0.1 else ""):
-       dict(latency_error=e) for e in (-0.1, -0.07, -0.05, -0.03, 0.03, 0.04, 0.05, 0.07, 0.1, 0.2)},
+       dict(latency_error=e) for e in (-0.1, -0.07, -0.05, -0.04, -0.03, 0.03, 0.04, 0.05, 0.07, 0.1, 0.2)},
 }
 
 

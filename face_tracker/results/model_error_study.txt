@@ -8,15 +8,16 @@ field of view believed 10 % smaller                  33/37     89%     75 to  96
 field of view believed 10 % larger                   33/37     89%     75 to  96%   34/37            4.47 deg
 camera mounting believed tilted by 2 deg             33/37     89%     75 to  96%   34/37            4.28 deg
 camera mounting believed tilted by 5 deg             33/37     89%     75 to  96%   34/37            4.59 deg
-latency believed 0.10 s shorter (no compensation)     0/37      0%      0 to   9%    0/37           57.93 deg
-latency believed 0.07 s shorter                      11/37     30%     17 to  46%   29/37           14.45 deg
-latency believed 0.05 s shorter                      17/37     46%     31 to  62%   34/37            6.76 deg
-latency believed 0.03 s shorter                      32/37     86%     72 to  94%   34/37            4.68 deg
-latency believed 0.03 s longer                       33/37     89%     75 to  96%   35/37            4.34 deg
-latency believed 0.04 s longer                       32/37     86%     72 to  94%   34/37            4.49 deg
-latency believed 0.05 s longer                        0/37      0%      0 to   9%    2/37           22.56 deg
-latency believed 0.07 s longer                        0/37      0%      0 to   9%    0/37           29.34 deg
-latency believed 0.10 s longer                        0/37      0%      0 to   9%    0/37           51.81 deg
-latency believed 0.20 s longer                        0/37      0%      0 to   9%    0/37           73.39 deg
+latency believed 0.10 s shorter (no compensation)     0/37      0%      0 to   9%    0/37           55.14 deg
+latency believed 0.07 s shorter                       2/37      5%      1 to  18%   24/37           19.26 deg
+latency believed 0.05 s shorter                      27/37     73%     57 to  85%   34/37            5.76 deg
+latency believed 0.04 s shorter                      31/37     84%     69 to  92%   34/37            4.61 deg
+latency believed 0.03 s shorter                      33/37     89%     75 to  96%   34/37            4.57 deg
+latency believed 0.03 s longer                       33/37     89%     75 to  96%   34/37            3.86 deg
+latency believed 0.04 s longer                       23/37     62%     46 to  76%   31/37            6.39 deg
+latency believed 0.05 s longer                        0/37      0%      0 to   9%   10/37           19.76 deg
+latency believed 0.07 s longer                        0/37      0%      0 to   9%    0/37           32.84 deg
+latency believed 0.10 s longer                        0/37      0%      0 to   9%    0/37           52.12 deg
+latency believed 0.20 s longer                        0/37      0%      0 to   9%    0/37           71.73 deg
 
-total wall time 95 s (555 runs in parallel processes)
+total wall time 54 s (592 runs in parallel processes)

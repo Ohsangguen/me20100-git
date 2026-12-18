@@ -1,6 +1,6 @@
 == success_lateral_predictive: python main.py track --trajectory lateral --speed 0.8 --strategy predictive --animate figures/success_lateral_predictive.gif
 trajectory: lateral, duration 8.0 s, max face speed 0.80 m/s
-strategy predictive, perception oracle, rate 30 Hz, servo lag 50 ms, v_max 172 deg/s, 2.83 ms per period
+strategy predictive, perception oracle, rate 30 Hz, servo lag 50 ms, v_max 172 deg/s, 1.60 ms per period
 acquired at 0.00 s, locked (< 3 deg) at 0.20 s, face lost 0.0 % of the time
 rms error 2.85 deg, max 29.2 deg, settled 0.92 deg, out of view 0.0 %, saturated 0.0 %, joint limit 0.0 %
 result: SUCCESS  (one second after the face was first in view: out of view <= 1 % and rms error <= 3 deg; evaluated over 7.0 s)
@@ -9,23 +9,23 @@ animation saved to figures/success_lateral_predictive.gif
 
 == fail_line_fast_ik: python main.py track --trajectory line --speed 1.2 --strategy ik
 trajectory: line, duration 3.3 s, max face speed 1.20 m/s
-strategy ik, perception oracle, rate 30 Hz, servo lag 50 ms, v_max 172 deg/s, 2.57 ms per period
+strategy ik, perception oracle, rate 30 Hz, servo lag 50 ms, v_max 172 deg/s, 1.34 ms per period
 acquired at 0.17 s, locked (< 3 deg) at 0.30 s, face lost 0.0 % of the time
 rms error 10.90 deg, max 55.1 deg, settled 4.60 deg, out of view 0.0 %, saturated 5.9 %, joint limit 0.0 %
 result: FAIL  (one second after the face was first in view: out of view <= 1 % and rms error <= 3 deg; evaluated over 2.2 s)
 plot saved to figures/fail_line_fast_ik.png
 
 == success_circle_predictive: python main.py track --trajectory circle --speed 0.5 --strategy predictive
-trajectory: circle, duration 3.6 s, max face speed 0.50 m/s
-strategy predictive, perception oracle, rate 30 Hz, servo lag 50 ms, v_max 172 deg/s, 3.54 ms per period
-acquired at 0.23 s, locked (< 3 deg) at 0.40 s, face lost 0.0 % of the time
-rms error 16.60 deg, max 84.7 deg, settled 0.80 deg, out of view 0.0 %, saturated 6.4 %, joint limit 0.0 %
-result: SUCCESS  (one second after the face was first in view: out of view <= 1 % and rms error <= 3 deg; evaluated over 2.4 s)
+trajectory: circle, duration 5.6 s, max face speed 0.50 m/s
+strategy predictive, perception oracle, rate 30 Hz, servo lag 50 ms, v_max 172 deg/s, 1.59 ms per period
+acquired at 0.30 s, locked (< 3 deg) at 0.47 s, face lost 0.0 % of the time
+rms error 14.37 deg, max 84.7 deg, settled 0.83 deg, out of view 0.0 %, saturated 5.3 %, joint limit 0.0 %
+result: SUCCESS  (one second after the face was first in view: out of view <= 1 % and rms error <= 3 deg; evaluated over 4.3 s)
 plot saved to figures/success_circle_predictive.png
 
 == csv_noisy_predictive: python main.py track --csv data/face_example.csv --strategy predictive --noise 0.02 --dropout 0.1
 trajectory: csv, duration 12.0 s, max face speed 0.22 m/s
-strategy predictive, perception oracle, rate 30 Hz, servo lag 50 ms, v_max 172 deg/s, 2.93 ms per period
+strategy predictive, perception oracle, rate 30 Hz, servo lag 50 ms, v_max 172 deg/s, 1.58 ms per period
 acquired at 0.00 s, locked (< 3 deg) at 0.17 s, face lost 0.0 % of the time
 rms error 2.92 deg, max 24.6 deg, settled 2.23 deg, out of view 0.0 %, saturated 0.0 %, joint limit 0.0 %
 result: SUCCESS  (one second after the face was first in view: out of view <= 1 % and rms error <= 3 deg; evaluated over 11.0 s)
@@ -33,7 +33,7 @@ plot saved to figures/csv_noisy_predictive.png
 
 == fail_lateral_jacobian_lag100ms: python main.py track --trajectory lateral --speed 0.8 --strategy jacobian --tau 0.1 --rate 15
 trajectory: lateral, duration 8.0 s, max face speed 0.80 m/s
-strategy jacobian, perception oracle, rate 15 Hz, servo lag 100 ms, v_max 172 deg/s, 2.95 ms per period
+strategy jacobian, perception oracle, rate 15 Hz, servo lag 100 ms, v_max 172 deg/s, 1.49 ms per period
 acquired at 0.00 s, locked (< 3 deg) at 1.00 s, face lost 0.0 % of the time
 rms error 11.28 deg, max 29.2 deg, settled 10.75 deg, out of view 0.0 %, saturated 0.0 %, joint limit 0.0 %
 result: FAIL  (one second after the face was first in view: out of view <= 1 % and rms error <= 3 deg; evaluated over 7.0 s)
@@ -41,7 +41,7 @@ plot saved to figures/fail_lateral_jacobian_lag100ms.png
 
 == fail_lateral_fast_ik_lag100ms: python main.py track --trajectory lateral --speed 1.5 --strategy ik --tau 0.1 --rate 15
 trajectory: lateral, duration 8.0 s, max face speed 1.50 m/s
-strategy ik, perception oracle, rate 15 Hz, servo lag 100 ms, v_max 172 deg/s, 4.22 ms per period
+strategy ik, perception oracle, rate 15 Hz, servo lag 100 ms, v_max 172 deg/s, 1.89 ms per period
 acquired at 0.00 s, locked (< 3 deg) at 0.60 s, face lost 0.0 % of the time
 rms error 13.36 deg, max 29.2 deg, settled 13.34 deg, out of view 0.0 %, saturated 0.0 %, joint limit 0.0 %
 result: FAIL  (one second after the face was first in view: out of view <= 1 % and rms error <= 3 deg; evaluated over 7.0 s)
@@ -49,7 +49,7 @@ plot saved to figures/fail_lateral_fast_ik_lag100ms.png
 
 == camera_csv_real_success: python main.py track --csv data/face_example.csv --real --strategy predictive
 trajectory: csv, duration 12.0 s, max face speed 0.22 m/s
-strategy predictive, perception camera, rate 30 Hz, servo lag 200 ms, v_max 45 deg/s, camera 18 fps, latency 300 ms, detections in 51 % of periods, 3.60 ms per period
+strategy predictive, perception camera, rate 30 Hz, servo lag 200 ms, v_max 45 deg/s, camera 18 fps, latency 300 ms, detections in 51 % of periods, 1.76 ms per period
 acquired at 0.00 s, locked (< 3 deg) at 0.87 s, face lost 2.5 % of the time
 rms error 5.67 deg, max 24.6 deg, settled 2.52 deg, out of view 0.0 %, saturated 10.0 %, joint limit 0.0 %
 result: SUCCESS  (one second after the face was first in view: out of view <= 1 % and rms error <= 3 deg; evaluated over 11.0 s)
@@ -57,7 +57,7 @@ plot saved to figures/camera_csv_real_success.png
 
 == camera_line_slow_real_success: python main.py track --trajectory line --speed 0.3 --real --strategy predictive --animate figures/camera_line_slow_real_success.gif
 trajectory: line, duration 7.3 s, max face speed 0.30 m/s
-strategy predictive, perception camera, rate 30 Hz, servo lag 200 ms, v_max 45 deg/s, camera 18 fps, latency 300 ms, detections in 39 % of periods, 2.40 ms per period
+strategy predictive, perception camera, rate 30 Hz, servo lag 200 ms, v_max 45 deg/s, camera 18 fps, latency 300 ms, detections in 39 % of periods, 1.44 ms per period
 acquired at 1.57 s, locked (< 3 deg) at 2.83 s, face lost 25.3 % of the time
 rms error 25.50 deg, max 55.1 deg, settled 2.48 deg, out of view 0.0 %, saturated 25.8 %, joint limit 0.0 %
 result: SUCCESS  (one second after the face was first in view: out of view <= 1 % and rms error <= 3 deg; evaluated over 4.8 s)
@@ -66,7 +66,7 @@ animation saved to figures/camera_line_slow_real_success.gif
 
 == camera_lateral_latency300_fail: python main.py track --trajectory lateral --speed 0.8 --perception camera --latency 0.3 --strategy predictive
 trajectory: lateral, duration 8.0 s, max face speed 0.80 m/s
-strategy predictive, perception camera, rate 30 Hz, servo lag 50 ms, v_max 172 deg/s, camera 18 fps, latency 300 ms, detections in 57 % of periods, 3.55 ms per period
+strategy predictive, perception camera, rate 30 Hz, servo lag 50 ms, v_max 172 deg/s, camera 18 fps, latency 300 ms, detections in 57 % of periods, 1.77 ms per period
 acquired at 0.00 s, locked (< 3 deg) at 0.60 s, face lost 3.7 % of the time
 rms error 12.73 deg, max 36.2 deg, settled 10.47 deg, out of view 0.0 %, saturated 1.2 %, joint limit 0.0 %
 result: FAIL  (one second after the face was first in view: out of view <= 1 % and rms error <= 3 deg; evaluated over 7.0 s)
@@ -74,7 +74,7 @@ plot saved to figures/camera_lateral_latency300_fail.png
 
 == camera_lateral_latency100_fail: python main.py track --trajectory lateral --speed 0.8 --perception camera --latency 0.1 --strategy predictive
 trajectory: lateral, duration 8.0 s, max face speed 0.80 m/s
-strategy predictive, perception camera, rate 30 Hz, servo lag 50 ms, v_max 172 deg/s, camera 18 fps, latency 100 ms, detections in 59 % of periods, 3.51 ms per period
+strategy predictive, perception camera, rate 30 Hz, servo lag 50 ms, v_max 172 deg/s, camera 18 fps, latency 100 ms, detections in 59 % of periods, 1.74 ms per period
 acquired at 0.00 s, locked (< 3 deg) at 0.37 s, face lost 1.2 % of the time
 rms error 5.99 deg, max 30.3 deg, settled 3.77 deg, out of view 0.0 %, saturated 0.4 %, joint limit 0.0 %
 result: FAIL  (one second after the face was first in view: out of view <= 1 % and rms error <= 3 deg; evaluated over 7.0 s)
@@ -82,7 +82,7 @@ plot saved to figures/camera_lateral_latency100_fail.png
 
 == camera_lateral_nocompensation_fail: python main.py track --trajectory lateral --speed 0.5 --perception camera --latency 0.3 --strategy jacobian --no-latency-compensation
 trajectory: lateral, duration 8.0 s, max face speed 0.50 m/s
-strategy jacobian, perception camera, rate 30 Hz, servo lag 50 ms, v_max 172 deg/s, camera 18 fps, latency 300 ms, detections in 58 % of periods, 3.26 ms per period
+strategy jacobian, perception camera, rate 30 Hz, servo lag 50 ms, v_max 172 deg/s, camera 18 fps, latency 300 ms, detections in 58 % of periods, 1.73 ms per period
 acquired at 0.00 s, locked (< 3 deg) at 1.60 s, face lost 3.7 % of the time
 rms error 14.98 deg, max 32.5 deg, settled 13.44 deg, out of view 0.0 %, saturated 0.0 %, joint limit 0.0 %
 result: FAIL  (one second after the face was first in view: out of view <= 1 % and rms error <= 3 deg; evaluated over 7.0 s)
@@ -90,7 +90,7 @@ plot saved to figures/camera_lateral_nocompensation_fail.png
 
 == camera_scan_from_behind: python main.py track --csv data/face_from_behind.csv --perception camera --strategy predictive --animate figures/camera_scan_from_behind.gif
 trajectory: csv, duration 10.0 s, max face speed 0.31 m/s
-strategy predictive, perception camera, rate 30 Hz, servo lag 50 ms, v_max 172 deg/s, camera 18 fps, latency 300 ms, detections in 27 % of periods, 1.99 ms per period
+strategy predictive, perception camera, rate 30 Hz, servo lag 50 ms, v_max 172 deg/s, camera 18 fps, latency 300 ms, detections in 27 % of periods, 0.89 ms per period
 acquired at 5.23 s, locked (< 3 deg) at 5.83 s, face lost 55.1 % of the time
 rms error 92.55 deg, max 162.1 deg, settled 1.95 deg, out of view 0.0 %, saturated 1.0 %, joint limit 0.0 %
 note: the face leaves the workspace the model assumes: x -0.60 to 1.00 m (assumed 0.35 to 1.5 m)
@@ -101,7 +101,7 @@ animation saved to figures/camera_scan_from_behind.gif
 
 == camera_wander_latency100_success: python main.py track --trajectory wander --speed 0.5 --duration 12 --perception camera --latency 0.1 --strategy predictive
 trajectory: wander, duration 12.0 s, max face speed 0.48 m/s
-strategy predictive, perception camera, rate 30 Hz, servo lag 50 ms, v_max 172 deg/s, camera 18 fps, latency 100 ms, detections in 38 % of periods, 2.31 ms per period
+strategy predictive, perception camera, rate 30 Hz, servo lag 50 ms, v_max 172 deg/s, camera 18 fps, latency 100 ms, detections in 38 % of periods, 1.21 ms per period
 acquired at 4.27 s, locked (< 3 deg) at 4.57 s, face lost 36.6 % of the time
 rms error 45.78 deg, max 111.3 deg, settled 1.51 deg, out of view 0.0 %, saturated 0.8 %, joint limit 0.0 %
 result: SUCCESS  (one second after the face was first in view: out of view <= 1 % and rms error <= 3 deg; evaluated over 6.7 s)
@@ -109,7 +109,7 @@ plot saved to figures/camera_wander_latency100_success.png
 
 == tau_assumed_008_fail: python main.py track --trajectory lateral --speed 1.0 --strategy predictive --tau 0.2 --tau-model 0.08
 trajectory: lateral, duration 8.0 s, max face speed 1.00 m/s
-strategy predictive, perception oracle, rate 30 Hz, servo lag 200 ms, v_max 172 deg/s, 3.20 ms per period
+strategy predictive, perception oracle, rate 30 Hz, servo lag 200 ms, v_max 172 deg/s, 1.63 ms per period
 acquired at 0.00 s, locked (< 3 deg) at 0.73 s, face lost 0.0 % of the time
 rms error 7.97 deg, max 29.2 deg, settled 7.05 deg, out of view 0.0 %, saturated 0.0 %, joint limit 0.0 %
 result: FAIL  (one second after the face was first in view: out of view <= 1 % and rms error <= 3 deg; evaluated over 7.0 s)
@@ -117,7 +117,7 @@ plot saved to figures/tau_assumed_008_fail.png
 
 == tau_identified_020_success: python main.py track --trajectory lateral --speed 1.0 --strategy predictive --tau 0.2
 trajectory: lateral, duration 8.0 s, max face speed 1.00 m/s
-strategy predictive, perception oracle, rate 30 Hz, servo lag 200 ms, v_max 172 deg/s, 3.21 ms per period
+strategy predictive, perception oracle, rate 30 Hz, servo lag 200 ms, v_max 172 deg/s, 1.58 ms per period
 acquired at 0.00 s, locked (< 3 deg) at 0.57 s, face lost 0.0 % of the time
 rms error 4.65 deg, max 29.2 deg, settled 2.24 deg, out of view 0.0 %, saturated 0.4 %, joint limit 0.0 %
 result: SUCCESS  (one second after the face was first in view: out of view <= 1 % and rms error <= 3 deg; evaluated over 7.0 s)

@@ -1,0 +1,16 @@
+Benchmark: n=100 trajectories per cell, seed=2026, perception=camera, trajectories held to >= 10 s, camera pointed at the face at t = 0
+  success = one second after the face is first in view: out of view <= 1 % and rms error <= 3.0 deg (evaluation window of at least 2 s)
+  in view = the weaker goal: out of view <= 1 % in the same window, whatever the pointing error
+  moving  = the success verdict on the moving part only: the window starts no earlier than the end of the
+            stand-still phase put in front of a short trajectory (window of at least 0.5 s)
+  the face moves (> 0.05 m/s) in 39 % of the evaluation window on average (moving part: 61 %; the rest are stops inside the trajectories)
+
+  strategy    tau [ms] rate [Hz] lat [ms]   fps  success   moving  in view  rms err  settled  max err out of view*  saturated  acquire  ms/period
+  ik                50        30        0    30    72.0%    60.0%    97.0%     3.95     4.11     9.75        1.16%      0.24%     0.00       4.78
+  predictive        50        30        0    30    85.0%    75.0%    97.0%     3.87     4.01    11.37        1.15%      0.33%     0.00       5.12
+
+  success by face speed (ik, tau 50 ms, 30 Hz):
+    0.0-0.5 m/s:  89.2 % of 37 (settled rms 3.34 deg, in view 97.3 %)
+    0.5-1.0 m/s:  66.7 % of 36 (settled rms 3.08 deg, in view 97.2 %)
+    1.0-1.5 m/s:  55.6 % of 27 (settled rms 6.51 deg, in view 96.3 %)
+  total wall time 24 s; results written to results/benchmark_camera_inview_lat0_fps30_seed2026.csv
