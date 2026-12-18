@@ -235,8 +235,11 @@ def fit_nn(t, q, data_idx=None, adam_steps=3000, lbfgs_iters=300, lr=2e-3, seed=
     return {"predict": _predictor(net), "history": history, "net": net}
 
 
+WARMUP = 800    # Adam steps with tau frozen (see the module docstring)
+
+
 def fit_pinn(t, u, q, data_idx=None, tau0=0.05, n_colloc=2000, w_data=1.0, w_ic=10.0,
-             adam_steps=3000, lbfgs_iters=300, lr=2e-3, seed=0, verbose=False, warmup=800, f_max=1.0):
+             adam_steps=3000, lbfgs_iters=300, lr=2e-3, seed=0, verbose=False, warmup=WARMUP, f_max=1.0):
     """PINN with trainable tau.  t, u, q: the session (command known at every
     sample); data_idx: the samples whose measured angle is used as data."""
     torch = _torch()

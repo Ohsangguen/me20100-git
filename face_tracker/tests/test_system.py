@@ -122,6 +122,21 @@ def test_absurd_trajectory_lengths_and_negative_seeds_are_refused():
             main(bad)
 
 
+def test_far_face_is_not_detected_and_the_workspace_is_checked(tmp_path, capsys):
+    # a face 100 m away is about 2 px wide: the camera does not detect it, and the
+    # program notes that the face is outside the workspace the model assumes
+    f = tmp_path / "far.csv"
+    f.write_text("t,x,y,z\n0,100,0,0.5\n6,100,0,0.5\n", encoding="utf-8")
+    main(["track", "--csv", str(f), "--perception", "camera"])
+    out = capsys.readouterr().out
+    assert "note: the face leaves the workspace" in out and "result: FAIL" in out and "detections in 0 % of periods" in out
+
+
+def test_identify_refuses_fewer_steps_than_the_warm_up():
+    with pytest.raises(SystemExit, match="invalid option"):
+        main(["identify", "--session", os.path.join(HERE, "data", "real_sessions", "track_20261103_014406.csv"), "--steps", "300"])
+
+
 def test_real_log_statistics(tmp_path, monkeypatch):
     import real_log_stats
     stats = real_log_stats.main(out=str(tmp_path / "real_log_stats.txt"))

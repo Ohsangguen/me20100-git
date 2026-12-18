@@ -153,6 +153,14 @@ def cmd_track(args):
     print(f"rms error {m['rms_error_deg']:.2f} deg, max {m['max_error_deg']:.1f} deg, "
           f"settled {settled}, out of view {outside}, "
           f"saturated {100 * m['saturated']:.1f} %, joint limit {100 * m['at_limit']:.1f} %")
+    outside = [f"{axis} {res.face[:, i].min():.2f} to {res.face[:, i].max():.2f} m (assumed {lo} to {hi} m)"
+               for i, (axis, (lo, hi)) in enumerate(zip("xyz", (traj.X_RANGE, traj.Y_RANGE, traj.Z_RANGE)))
+               if res.face[:, i].min() < lo - 1e-9 or res.face[:, i].max() > hi + 1e-9]
+    if outside:
+        print("note: the face leaves the workspace the model assumes: " + "; ".join(outside))
+    if judged and m["eval_window"] < 0.5 * tr.duration:
+        print(f"note: the verdict covers only the last {m['eval_window']:.1f} s of {tr.duration:.1f} s "
+              f"(the face was first in view at {m['acquire_time']:.1f} s)")
     print("result: " + ("SUCCESS" if ok else "FAIL")
           + "  (one second after the face was first in view: out of view <= 1 % and rms error <= 3 deg; "
           + f"evaluated over {m['eval_window']:.1f} s"
@@ -226,8 +234,9 @@ def add_tracker_args(p):
 
 def cmd_identify(args):
     import pinn_servo as ps
-    if not (args.window > 0 and args.steps >= 1):
-        sys.exit("invalid option: --window must be positive and --steps at least 1")
+    if not (args.window > 0 and args.steps > ps.WARMUP):
+        sys.exit(f"invalid option: --window must be positive and --steps more than {ps.WARMUP} "
+                 f"(tau is frozen during the first {ps.WARMUP} steps)")
     try:
         t, u, q = ps.load_session(args.session, args.joint)
         t0, t1 = ps.active_window(t, u, args.window)

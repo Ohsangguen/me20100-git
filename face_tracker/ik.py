@@ -22,8 +22,6 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from kinematics import Robot
-
 
 @dataclass
 class IKResult:

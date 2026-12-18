@@ -3,7 +3,7 @@
     1. wall time of one tracking run, mean and worst time of a control period,
        for each strategy and both perception modes, on a trajectory that
        starts in view and on one that starts behind the arm (acquisition)
-    2. cProfile of one camera-mode run with the real settings: where the time
+    2. cProfile of one camera-mode run with the experiment settings: where the time
        goes, by function and by module
     3. recorded times of the long jobs (benchmarks, PINN training), read from
        the result files
@@ -12,9 +12,7 @@ Writes results/profile_summary.txt.
 """
 
 import cProfile
-import contextlib
 import glob
-import io
 import json
 import os
 import pstats
@@ -122,7 +120,7 @@ def recorded_times():
 def main():
     out = []
     say = lambda s="": (print(s, flush=True), out.append(s))
-    say("1. One tracking run (30 Hz; camera mode = real settings), best of 7.  face_from_behind.csv starts behind")
+    say("1. One tracking run (30 Hz; camera mode = experiment settings), best of 7.  face_from_behind.csv starts behind")
     say("   the arm: global IK acquisition (oracle) or scan (camera).  Budget: mean period dt/5 = 6.67 ms, worst period dt = 33.3 ms")
     say("   worst period: the slowest period of a run; 'quietest run' = smallest such value of the 7 runs (interruptions by")
     say("   other processes removed), 'all runs' = largest of all 7 x periods (interruptions included)")
@@ -137,7 +135,7 @@ def main():
         say(f"   {rate:9d}  {perception:10s} {periods:8d} {ms:17.2f} {budget:12.2f}  {'ok' if ms < budget else 'OVER'}")
     total, periods, funcs, modules = profile()
     say()
-    say(f"2. cProfile of one run (camera, real settings, predictive): {total:.2f} s under the profiler, {periods} periods")
+    say(f"2. cProfile of one run (camera, experiment settings, predictive): {total:.2f} s under the profiler, {periods} periods")
     say("   (the profiler itself roughly doubles the time; the shares are what matter)")
     say("   by module, own time:")
     for name, t in modules:
