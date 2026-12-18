@@ -17,6 +17,7 @@ SO-101 로봇팔(5축 + 그리퍼) 끝에 핸드폰을 달고, 움직이는 사�
 pip install -r requirements.txt                    # 허용 범위. 결과를 만든 정확한 버전은 requirements-lock.txt
 python -m pytest tests -v                          # 자동 테스트 (저장된 출력: results/test_report.txt)
 python mutation_check.py                           # 테스트가 일부러 심은 버그를 잡는지 확인
+python reproduce_check.py                          # 저장된 벤치마크 행을 다시 돌려 모든 필드가 같은지 확인 (--rows로 행 수)
 
 python main.py fk --q 0 -30 40 20 0                # 관절 각도(deg) → 카메라 위치·광축
 python main.py point --face 1.0 0.3 0.5            # 얼굴(m)을 겨누는 관절 각도 (역기구학)
@@ -66,15 +67,16 @@ python make_figures.py                             # figures/ 의 예시 그림 
 | `pinn_experiments.py` | PINN 실험: 합성 검증, 실물 세션 3개 식별, 희소 데이터 NN 대 PINN, 교차 검증 |
 | `profile_run.py` | 추적 1회의 계산 시간(주기당 ms), cProfile 병목 분석, 긴 작업의 기록된 시간 |
 | `tau_study.py` | 식별된 τ가 추적 정확도에 주는 효과(같은 궤적 100개, 제어기 τ 0.08 s 대 0.20 s) |
-| `factor_isolation.py` | 실험 설정에서 서보 속도, 서보 지연, 프레임률, 잡음, 검출 지연을 하나씩 이상화했을 때의 성공 수(시드 2개의 느린 궤적 67개, 95 % 신뢰구간 포함), 실물 기록에 맞춘 서보 속도·검출률(90°/s, 10 fps) 변형, 화면 안 주기만의 rms(실물 기록과 비교용) |
+| `factor_isolation.py` | 실험 설정에서 서보 속도, 서보 지연, 프레임률, 잡음, 검출 지연을 하나씩 이상화했을 때의 성공 수(시드 2개의 느린 궤적 67개, 95 % 신뢰구간과 같은 궤적끼리의 정확 McNemar 검정 포함), 실물 기록에 맞춘 서보 속도·검출률(90°/s, 10 fps) 변형, 화면 안 주기만의 rms(실물 기록과 비교용) |
 | `model_error_study.py` | 제어기의 카메라 모델(화각, 장착 각도)과 지연 값(−0.1~+0.2 s)을 하나씩 틀리게 했을 때의 성공 수 |
 | `real_log_stats.py` | 실물 세션 기록 3개의 통계(검출 비율, 영상 오차, 명령 속도). 시뮬레이션의 실험 설정과 크기를 비교하는 데 쓴다 |
 | `notebooks/pinn_servo_colab.ipynb` | Google Colab에서 "모두 실행"하면 되는 PINN 학습 노트북(모듈과 세션 기록 내장). Colab CPU에서 실행한 출력과 그림이 저장되어 있다 |
 | `visualize.py`, `make_figures.py` | 오차·카메라 뷰·관절 그래프, 3D 애니메이션(GIF); 예시 그림, 구조도(`figures/architecture.png`), 벤치마크 요약 그림(`figures/benchmark_overview.png`) 일괄 생성 |
 | `web/` | 브라우저 대화형 시뮬레이터: `face_tracker_sim.html`(3D 팔·카메라 화면·그래프·관절 바, 마우스로 얼굴 끌기, CSV 파일 입력, oracle/camera 전환), `engine.js`(Python 엔진의 JS 포팅), `engine_cli.js`(node용, 테스트에서 사용) |
 | `main.py` | CLI (`fk`, `point`, `track`, `benchmark`, `identify`) |
-| `tests/` | `test_kinematics.py`(단위 27), `test_ik.py`(단위 14), `test_trajectories.py`(단위 13), `test_perception.py`(단위 15), `test_pinn_servo.py`(단위 11, PyTorch 없으면 4개 건너뜀), `test_tracker.py`(통합 29), `test_camera_tracking.py`(통합 13), `test_system.py`(시스템 33), `test_grader_files.py`(시스템 9), `test_web_engine.py`(JS 엔진 = Python 엔진 14, node 필요) |
+| `tests/` | `test_kinematics.py`(단위 27), `test_ik.py`(단위 14), `test_trajectories.py`(단위 13), `test_perception.py`(단위 15), `test_pinn_servo.py`(단위 11, PyTorch 없으면 4개 건너뜀), `test_tracker.py`(통합 29), `test_camera_tracking.py`(통합 13), `test_system.py`(시스템 35), `test_grader_files.py`(시스템 9), `test_web_engine.py`(JS 엔진 = Python 엔진 14, node 필요) |
 | `mutation_check.py` | 변이 검사 (35종) |
+| `reproduce_check.py` | 저장된 벤치마크 13종의 행을 다시 돌려 `compute_ms`(시계 시간)를 뺀 모든 필드를 비교 (P2) |
 | `data/`, `results/`, `figures/` | 로봇 파라미터·예시 궤적(`face_example.csv`, 뒤에서 걸어 들어오는 `face_from_behind.csv`), 실물 팔 세션 기록(`real_sessions/`, 열 t, pan_cmd, pan_present 등), 결과 CSV와 요약, 그림과 애니메이션(`figures/README_figures.txt`에 각 그림의 명령과 출력) |
 
 ## 브라우저 시뮬레이터 (`web/face_tracker_sim.html`)
@@ -100,13 +102,13 @@ URL 매개변수로 설정을 지정할 수 있다: `face_tracker_sim.html?kind=
 
 ## 버전 관리
 
-Git으로 관리한다. 저장소: https://github.com/Ohsangguen/me20100-git . `git log --oneline`으로 단계를 볼 수 있다: 설계(기획안, 안내문, URDF) → 시뮬레이터·제어기·테스트·벤치마크 → PINN 서보 식별과 제어기 반영 → 프로파일링, 알고리즘 선택 근거, 보고서 정리 → 요구사항 충족 표, 재현 스크립트, 구조도 → 조준 오차 정의 수정과 전체 재계산 → 관절값 보간, 입력 검사 보강, 보고서 축약.
+Git으로 관리한다. 저장소: https://github.com/Ohsangguen/me20100-git . `git log --oneline`으로 단계를 볼 수 있다: 설계(기획안, 안내문, URDF) → 시뮬레이터·제어기·테스트·벤치마크 → PINN 서보 식별과 제어기 반영 → 프로파일링, 알고리즘 선택 근거, 보고서 정리 → 요구사항 충족 표, 재현 스크립트, 구조도 → 조준 오차 정의 수정과 전체 재계산 → 관절값 보간, 입력 검사 보강, 보고서 축약 → 재현 확인 스크립트, McNemar 검정, 실물 기록 대조 표.
 
 ## 과제 채점 항목 대응 (공식 안내의 7개 항목)
 
 | 항목 | 위치 |
 |---|---|
-| 1. 문제 정의와 요구사항 | `REPORT.md` 1절 (입력·출력·가정·판정, 요구사항 C1, F1~F4, P1, P2와 수치 목표) |
+| 1. 문제 정의와 요구사항 | `REPORT.md` 1절 (입력·출력·가정·판정, 요구사항 C1, F1~F4, A1, P1, P2와 수치 목표) |
 | 2. 프로그램 설계와 코드 구조 | 위 파일 구성 표, `REPORT.md` 2절 (모듈 책임, 데이터 흐름, 월드·제어기 분리), 3절 (알고리즘 선택 근거) |
 | 3. 구현과 정확성 | `kinematics.py`, `ik.py`, `perception.py`, `tracker.py`, `simulate.py`, `web/engine.js`, `REPORT.md` 5절 결과 |
 | 4. 테스트와 검증 | 단위: `tests/test_kinematics.py`, `tests/test_ik.py`, `tests/test_trajectories.py`, `tests/test_perception.py`, `tests/test_pinn_servo.py` / 통합: `tests/test_tracker.py`, `tests/test_camera_tracking.py` / 시스템: `tests/test_system.py`, `tests/test_grader_files.py`, `tests/test_web_engine.py`, `benchmark.py` / 검증: `REPORT.md` 4~5절 (해석해, 극한 경우, 독립 계산, 요인 분리, 모델 오차), `mutation_check.py` |

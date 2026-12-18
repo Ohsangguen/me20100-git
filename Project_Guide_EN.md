@@ -87,7 +87,7 @@ again limited by $v_\mathrm{max} \Delta t$. All performance metrics are evaluate
 
 ### 5.3 Camera-only perception (the realistic case)
 
-Measured on a real SO-101 holding an iPhone that streams video to a PC: the phone delivers about 18 frames per second, a detection becomes available about 0.3 s after its frame was taken (camera, transfer and detector), and the servos were run at 45 deg/s with 250 deg/s² to keep the phone safe. With these numbers a controller that aims at where the face *was* oscillates with a period of about one second. Your camera-mode controller must therefore
+Settings and observations noted in the experiment with a real SO-101 holding an iPhone that streams video to a PC: the phone delivers about 18 frames per second, a detection becomes available about 0.3 s after its frame was taken (camera, transfer and detector), and the servos were run at 45 deg/s with 250 deg/s² to keep the phone safe. With these numbers a controller that aims at where the face *was* oscillates with a period of about one second. Your camera-mode controller must therefore
 
 - reconstruct the face position from a detection with the joint angles the arm had **when the frame was taken** (keep a history of your own joint readings), $p = p_\mathrm{cam}(q(t_c)) + R(q(t_c))\, Z\, [\, (u - c_x)/f_x,\ (v - c_y)/f_y,\ 1 \,]^\top$ with $Z = f_x w_f / w_\mathrm{px}$;
 - estimate the face velocity from the recent reconstructions and extrapolate the estimate over the age of the last detection (latency compensation), then apply the strategies of 5.4 to the estimate;
@@ -113,7 +113,7 @@ A tracking run is successful when, from one second after the face is first insid
 ```
 trajectory: csv, duration 12.0 s, max face speed 0.22 m/s
 strategy predictive, perception camera, rate 30 Hz, servo lag 80 ms, v_max 45 deg/s, camera 18 fps, latency 300 ms
-acquired at 0.00 s, locked (< 3 deg) at 0.57 s, face lost 2.5 % of the time
+face in view at 0.00 s, locked (< 3 deg) at 0.57 s, face lost 2.5 % of the time
 rms error 5.10 deg, max 24.6 deg, settled 2.28 deg, out of view 0.0 %, saturated 7.2 %
 result: SUCCESS
 ```
@@ -125,7 +125,7 @@ The grader will run your program on trajectory files of their own: a CSV with co
 Generate face trajectories of several kinds (walking in a line, swaying sideways, stop-and-go, walking on an arc in front of the robot, random waypoints) with speeds between 0.3 and 1.5 m/s, using a fixed random seed.
 
 1. **Oracle perception.** With the trajectories extended to at least 10 s as in item 2, evaluate every strategy on at least 100 random trajectories for servo lags $\tau \in \{0, 50, 100\ \mathrm{ms}\}$ and control rates {15, 30, 60 Hz}, and report the success rate, the settled error and the saturation rate of every cell. Then answer, with numbers: up to which face speed is tracking possible, which strategy is best under servo lag, and how the control rate matters. Repeat one cell with measurement noise ($\sigma$ = 2 cm) and 10 % missed measurements.
-2. **Camera perception.** With every trajectory preceded by a stand-still phase so that it lasts at least 10 s (the robot may have to find the face first, and must then still see the whole motion), evaluate every strategy at 18 fps for latencies $L \in \{0, 100, 300, 500\ \mathrm{ms}\}$, and once with the measured real-arm settings (45 deg/s, 250 deg/s², 18 fps, 300 ms, 8 px noise, 90 % detection rate). Report the success rate, the settled error, the mean time to acquire the face and the saturation rate. Then answer: how much does latency cost, is latency compensation worth it, does a slower person make the real arm succeed, and which model errors (field of view, mounting, assumed latency) matter most.
+2. **Camera perception.** With every trajectory preceded by a stand-still phase so that it lasts at least 10 s (the robot may have to find the face first, and must then still see the whole motion), evaluate every strategy at 18 fps for latencies $L \in \{0, 100, 300, 500\ \mathrm{ms}\}$, and once with the settings of the real-arm experiment (45 deg/s, 250 deg/s², 18 fps, 300 ms, 8 px noise, 90 % detection rate). Report the success rate, the settled error, the mean time to acquire the face and the saturation rate. Then answer: how much does latency cost, is latency compensation worth it, does a slower person make the real arm succeed, and which model errors (field of view, mounting, assumed latency) matter most.
 
 To make the results reproducible, fix the seed and use
 
