@@ -102,7 +102,7 @@ Implement at least the following three strategies and make them selectable:
 
 - **ik**: solve the pointing IK to convergence every period and move towards the solution as fast as the limits allow.
 - **jacobian** (resolved-rate control): one damped-least-squares step per period, $\dot{q} = J^{+}(-K e)$ + null-space terms, with $K = \kappa / \Delta t$ ($\kappa$ = fraction of the error removed per period).
-- **predictive**: as jacobian, but aim at the face position predicted for the moment the camera will get there: $p_f + \hat{v}_f\, h$ with $h = \tau + \Delta t\, (1 - \kappa)/\kappa$, where $\hat{v}_f$ is a filtered velocity estimate.
+- **predictive**: as jacobian, but aim at the face position predicted for the moment the camera will get there: $p_f + \hat{v}_f\, h$ with $h = \tau + \Delta t/\kappa$, where $\hat{v}_f$ is a filtered velocity estimate.
 
 The simulator must record, for every period, the command, the actual joint angles, the pointing error, the view angles, whether the face is inside the image, and whether any joint saturated its speed or reached a range limit.
 

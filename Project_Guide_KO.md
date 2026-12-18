@@ -102,7 +102,7 @@ $$q_\mathrm{act}(t + \Delta t) = q_\mathrm{act}(t) + \left( 1 - e^{-\Delta t / \
 
 - **ik**: 매 주기 조준 역기구학을 수렴까지 풀고, 한계가 허용하는 한 빨리 해를 향해 움직인다.
 - **jacobian** (분해 속도 제어): 주기당 댐핑 최소제곱 한 단계, $\dot{q} = J^{+}(-K e)$ + 영공간 항, $K = \kappa / \Delta t$ ($\kappa$ = 주기당 제거하는 오차의 비율).
-- **predictive**: jacobian과 같지만, 카메라가 도착할 순간에 예측되는 얼굴 위치를 겨눈다. $p_f + \hat{v}_f\, h$, $h = \tau + \Delta t\, (1 - \kappa)/\kappa$, $\hat{v}_f$는 필터링한 속도 추정.
+- **predictive**: jacobian과 같지만, 카메라가 도착할 순간에 예측되는 얼굴 위치를 겨눈다. $p_f + \hat{v}_f\, h$, $h = \tau + \Delta t/\kappa$, $\hat{v}_f$는 필터링한 속도 추정.
 
 시뮬레이터는 매 주기에 명령, 실제 관절 각도, 조준 오차, 시야각, 얼굴이 영상 안에 있는지, 어떤 관절이 속도 포화 또는 범위 한계에 닿았는지를 기록해야 한다.
 

@@ -21,11 +21,11 @@ PDF 네 개는 제출 ZIP의 최상위 폴더에 있다. Git 저장소에는 원
 cd face_tracker
 pip install -r requirements.txt
 python -m pytest tests                                   # 자동 테스트 전체
-python main.py track --csv data/face_example.csv --real  # 궤적 파일 하나를 실측 설정으로 추적
+python main.py track --csv data/face_example.csv --real  # 궤적 파일 하나를 실험 설정으로 추적
 ```
 
 나머지 명령(벤치마크, PINN 식별, 프로파일링, 그림 재생성)은 `face_tracker/README.md`에 있다.
 
 ## 변경 이력
 
-`git log --oneline`으로 단계를 볼 수 있다: 설계(기획안, 안내문, URDF) → 시뮬레이터·제어기·테스트·벤치마크 → PINN 서보 식별과 제어기 반영 → 프로파일링과 보고서 정리 → 한계 보장과 입력 검증 보강 → 요구사항 충족 표, 재현 스크립트, 구조도.
+`git log --oneline`으로 단계를 볼 수 있다: 설계(기획안, 안내문, URDF) → 시뮬레이터·제어기·테스트·벤치마크 → PINN 서보 식별과 제어기 반영 → 프로파일링과 보고서 정리 → 한계 보장과 입력 검증 보강 → 요구사항 충족 표, 재현 스크립트, 구조도 → 조준 오차 정의 수정(시각 t의 자세와 t의 얼굴)과 전체 재계산.
