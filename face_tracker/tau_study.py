@@ -18,6 +18,8 @@ from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 
+from factor_isolation import mcnemar_p, p_text
+
 TAU_REAL, TAU_ASSUMED = 0.20, 0.08
 CASES = {
     "oracle, servo limits of the real arm": dict(perception="oracle", max_velocity=math.radians(45), max_accel=math.radians(250)),
@@ -54,23 +56,28 @@ def main(n=100, seed=2026):
         rows = list(ex.map(one, tasks, chunksize=8))
     lines = [f"Effect of the identified servo time constant on tracking ({n} random trajectories, seed {seed}, predictive strategy,",
              f"30 Hz, true servo tau = {TAU_REAL:.2f} s, camera starts on the face).  settled rms = rms pointing error from 1 s after",
-             "the face is first in view, mean over trajectories.  'paired' = trajectories on which the identified tau is better.",
+             "the face is first in view, mean over trajectories.  'paired' = trajectories on which the identified tau is better",
+             "(sign test p) and trajectories that turn to success / to failure with it (exact McNemar p).",
              "in view = runs in which the face stays in the image (out of view <= 1 %), whatever the pointing error.", "",
              f"{'case':40s} {'controller tau':>15s} {'success':>8s} {'in view':>8s} {'settled rms':>12s} {'median':>8s} "
              f"{'slow faces (<= 0.5 m/s): success, in view':>44s}"]
     for c in CASES:
-        err = {}
+        err, won = {}, {}
         for tm in (TAU_ASSUMED, TAU_REAL):
             r = [x for x in rows if x[0] == c and x[1] == tm]
             e = np.array([x[4] for x in r]); ok = np.array([x[3] for x in r]); slow = np.array([x[5] <= 0.5 for x in r])
             view = np.array([x[6] for x in r])
-            err[tm] = e
+            err[tm], won[tm] = e, ok
             label = f"{tm:.2f} s ({'assumed' if tm == TAU_ASSUMED else 'PINN'})"
             lines.append(f"{c:40s} {label:>15s} {100 * ok.mean():7.0f}% {100 * view.mean():7.0f}% {np.nanmean(e):10.2f}° {np.nanmedian(e):7.2f}° "
                          f"{100 * ok[slow].mean():12.0f}%, {100 * view[slow].mean():.0f}% ({np.nanmean(e[slow]):.2f}°, n={slow.sum()})")
         d = err[TAU_ASSUMED] - err[TAU_REAL]
         good = np.isfinite(d)
-        lines.append(f"{'':40s} paired: better on {int((d[good] > 0).sum())} of {int(good.sum())}, mean reduction {np.nanmean(d):+.2f}°")
+        up, down = int((d[good] > 0).sum()), int((d[good] < 0).sum())
+        b = int((~won[TAU_ASSUMED] & won[TAU_REAL]).sum())
+        c = int((won[TAU_ASSUMED] & ~won[TAU_REAL]).sum())
+        lines.append(f"{'':40s} paired: better on {up} of {int(good.sum())} ({p_text(mcnemar_p(up, down))}), "
+                     f"mean reduction {np.nanmean(d):+.2f}°; success +{b} -{c} ({p_text(mcnemar_p(b, c))})")
         lines.append("")
     lines.append(f"total wall time {time.time() - t_start:.0f} s ({len(tasks)} runs in parallel processes)")
     text = "\n".join(lines)

@@ -121,6 +121,7 @@ def main():
         shutil.copytree(os.path.join(HERE, "tests"), os.path.join(tmp, "tests"))
         shutil.copytree(os.path.join(HERE, "data"), os.path.join(tmp, "data"))
         shutil.copytree(os.path.join(HERE, "web"), os.path.join(tmp, "web"))
+        shutil.copytree(os.path.join(HERE, "results"), os.path.join(tmp, "results"))   # stored rows re-run by a test
         code, line = run_tests(tmp)
         if code != 0:
             sys.exit("the unmodified code does not pass its tests: " + line)

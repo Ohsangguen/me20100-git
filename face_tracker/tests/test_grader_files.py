@@ -112,7 +112,7 @@ def test_grader_file_through_the_cli_with_real_settings(tmp_path, capsys):
     assert "perception camera" in out and "result: SUCCESS" in out
     main(["track", "--csv", files["from_behind"], "--real"])
     out = capsys.readouterr().out
-    assert "acquired at" in out and "result:" in out
+    assert "face in view at" in out and "result:" in out
 
 
 def test_face_example_csv_with_real_settings(capsys):

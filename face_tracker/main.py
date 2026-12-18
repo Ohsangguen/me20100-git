@@ -100,7 +100,8 @@ def config_from_args(args):
     if args.real:
         given = getattr(args, "given_options", set())
         kw.update({key: value for key, value in REAL.items() if REAL_OPTIONS[key] not in given})
-        kw["perception"] = "camera"
+        if "--perception" not in given:
+            kw["perception"] = "camera"
     try:
         return TrackerConfig(**kw)
     except ValueError as exc:
@@ -145,7 +146,7 @@ def cmd_track(args):
                   f"detections in {100 * m['detected']:.0f} % of periods")
     print(line2 + f", {m['compute_ms']:.2f} ms per period")
     at = lambda v: "never" if math.isnan(v) else f"at {v:.2f} s"
-    print(f"acquired {at(m['acquire_time'])}, locked (< 3 deg) {at(m['lock_time'])}, "
+    print(f"face in view {at(m['acquire_time'])}, locked (< 3 deg) {at(m['lock_time'])}, "
           f"face lost {100 * m['lost']:.1f} % of the time")
     judged = m["eval_window"] > 0        # with an empty evaluation window there is nothing to report
     settled = f"{m['settled_error_deg']:.2f} deg" if judged else "n/a"
@@ -193,7 +194,8 @@ def cmd_benchmark(args):
                  "all other numbers finite and non-negative, --dropout <= 1")
     run_benchmark(n=args.n, seed=args.seed, strategies=args.strategies, taus=args.taus, rates=args.rates,
                   noise=args.noise, dropout=args.dropout, workers=args.workers, out=args.out,
-                  perception="camera" if args.real else args.perception, latencies=args.latencies, fps=args.fps,
+                  perception="camera" if args.real and "--perception" not in args.given_options else args.perception,
+                  latencies=args.latencies, fps=args.fps,
                   real=args.real, min_duration=args.min_duration, start_in_view=args.start_in_view)
 
 
@@ -228,8 +230,8 @@ def add_tracker_args(p):
     p.add_argument("--latency-error", type=float, default=0.0,
                    help="controller believes detections are this much older [s]")
     p.add_argument("--real", action="store_true",
-                   help="settings of the experiment with the real SO-101 + iPhone: camera perception, 45 deg/s, 250 deg/s^2, "
-                        "18 fps, 0.3 s latency, 8 px noise, 90 %% detection")
+                   help="settings of the experiment with the real SO-101 + iPhone: 45 deg/s, 250 deg/s^2, 18 fps, "
+                        "0.3 s latency, 8 px noise, 90 %% detection; camera perception unless --perception is given")
 
 
 def cmd_identify(args):
@@ -295,7 +297,8 @@ def main(argv=None):
     p.add_argument("--perception", default="oracle", choices=PERCEPTIONS)
     p.add_argument("--latencies", nargs="+", type=float, default=[0.3], help="camera: latencies [s]")
     p.add_argument("--fps", nargs="+", type=float, default=[18.0], help="camera: frame rates")
-    p.add_argument("--real", action="store_true", help="real-arm settings (camera perception)")
+    p.add_argument("--real", action="store_true",
+                   help="settings of the real-arm experiment (camera perception unless --perception is given)")
     p.add_argument("--min-duration", type=float, default=0.0,
                    help="precede every trajectory by a stand-still phase so that it lasts at least this long [s]")
     p.add_argument("--start-in-view", action="store_true", help="point the camera at the face at t = 0")

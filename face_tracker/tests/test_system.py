@@ -17,7 +17,7 @@ from benchmark import run_benchmark          # noqa: E402
 from kinematics import Robot                 # noqa: E402
 from main import main                        # noqa: E402
 from simulate import run                     # noqa: E402
-from tracker import TrackerConfig            # noqa: E402
+from tracker import REAL, TrackerConfig      # noqa: E402
 from trajectories import extend, from_csv, line, random_trajectory, static  # noqa: E402
 
 
@@ -39,6 +39,15 @@ def test_requirement_limits_are_never_violated_over_random_trajectories():
         dq = np.abs(np.diff(res.q_act, axis=0)) / res.config.dt
         assert np.all(dq <= robot.max_velocity + 1e-9)
         assert res.metrics()["compute_ms"] < 25.0      # ~1.5 ms alone; generous for a loaded machine
+    # experiment settings: the acceleration limit is on, and the commands keep all three limits
+    rng = np.random.default_rng(12)
+    for k in range(4):
+        cfg = TrackerConfig(strategy=("predictive", "jacobian")[k % 2], perception="camera", **REAL)
+        res = run(random_trajectory(rng), cfg)
+        step = np.diff(np.vstack([res.q_cmd[:1], res.q_cmd]), axis=0)
+        assert np.all(res.q_cmd >= robot.lower - 1e-9) and np.all(res.q_cmd <= robot.upper + 1e-9)
+        assert np.all(np.abs(step) <= cfg.max_velocity * cfg.dt * (1 + 1e-9))
+        assert np.all(np.abs(np.diff(step, axis=0)) <= cfg.max_accel * cfg.dt ** 2 * (1 + 1e-9))
 
 
 def test_requirement_one_period_fits_the_computation_budget():
@@ -175,6 +184,23 @@ def test_cli_real_preset_keeps_the_options_given_by_the_user(capsys):
     assert "camera 30 fps, latency 100 ms" in out and "servo lag 200 ms, v_max 45 deg/s" in out
     main(["track", "--csv", os.path.join(HERE, "data", "face_example.csv"), "--real"])
     assert "camera 18 fps, latency 300 ms" in capsys.readouterr().out
+    main(["track", "--csv", os.path.join(HERE, "data", "face_example.csv"), "--real", "--perception", "oracle"])
+    out = capsys.readouterr().out
+    assert "perception oracle" in out and "v_max 45 deg/s" in out
+
+
+def test_stored_benchmark_rows_are_reproduced_exactly():
+    from reproduce_check import check
+    for name in ("benchmark_seed2026.csv", "benchmark_real_tau_seed2026.csv"):
+        checked, differing = check(os.path.join(HERE, "results", name), rows=2)
+        assert checked == 2 and differing == []
+
+
+def test_exact_mcnemar_p_values():
+    from factor_isolation import mcnemar_p
+    assert mcnemar_p(0, 0) == 1.0 and mcnemar_p(3, 3) == 1.0
+    assert mcnemar_p(0, 6) == pytest.approx(2 / 64)
+    assert mcnemar_p(9, 1) == pytest.approx(2 * 11 / 1024)
 
 
 @pytest.mark.parametrize("option,value", [("--rate", "0"), ("--speed", "0"), ("--accel", "-5"),
@@ -222,7 +248,7 @@ def test_results_are_deterministic():
     tr = line([1.0, -0.6, 0.5], [1.0, 0.6, 0.5], 0.8)
     cfg = TrackerConfig(strategy="predictive", noise_std=0.02, dropout=0.1, seed=3)
     a, b = run(tr, cfg), run(tr, cfg)
-    assert a.q_act == pytest.approx(b.q_act) and a.error_deg == pytest.approx(b.error_deg)
+    assert np.array_equal(a.q_act, b.q_act) and np.array_equal(a.error_deg, b.error_deg)   # bit for bit
 
 
 def test_cli_fk_and_point(capsys):

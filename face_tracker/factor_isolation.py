@@ -6,7 +6,9 @@ factor at a time is idealised.  The trajectories are the slow ones (max face
 speed <= 0.5 m/s) among the 100 random trajectories of each of the two
 benchmark seeds, held to at least 10 s, with the camera pointed at the face
 at t = 0.  Two estimator variants are included because they were considered
-and rejected.  Each count comes with a 95 % Wilson interval of the rate.
+and rejected.  Each count comes with a 95 % Wilson interval of the rate and,
+since every variant runs the same trajectories, an exact McNemar test against
+the experiment settings (paired outcomes).
 
 Run: python factor_isolation.py     Writes results/factor_isolation.txt.
 """
@@ -58,6 +60,20 @@ def wilson(k, n, z=1.96):
     return 100 * max(0.0, centre - half), 100 * min(1.0, centre + half)
 
 
+def mcnemar_p(b, c):
+    """Exact two-sided McNemar test of paired outcomes: b and c trajectories
+    changed in each direction; p of a split at least this uneven if both
+    directions were equally likely."""
+    n = b + c
+    if n == 0:
+        return 1.0
+    return min(1.0, 2 * sum(math.comb(n, i) for i in range(min(b, c) + 1)) / 2 ** n)
+
+
+def p_text(p):
+    return "p<0.001" if p < 0.001 else f"p={p:.3f}"
+
+
 def _one(task):
     name, seed, k = task
     robot = Robot()
@@ -79,17 +95,22 @@ def main():
              f"{n} random trajectories with max face speed <= {MAX_SPEED} m/s among the {N} of each benchmark seed "
              f"({', '.join(f'seed {s}: {c}' for s, c in per_seed.items())}; held to >= 10 s),",
              "camera pointed at the face at t = 0.  One factor is changed per row.  95 % = Wilson interval of the success rate.",
+             "paired = trajectories that turn to success / to failure against the first row, with the exact McNemar p.",
              "rms in view = settled rms over the periods with the face in the image (comparable to the real logs, which only",
              "hold an error while the face is detected).", "",
              f"{'variant':46s} {'success':>8s} {'rate':>6s} {'95 % interval':>15s} " + " ".join(f"{'seed ' + str(s):>10s}" for s in SEEDS)
-             + f" {'in view':>8s} {'mean settled rms':>18s} {'rms in view':>12s}"]
+             + f" {'in view':>8s} {'mean settled rms':>18s} {'rms in view':>12s} {'paired':>16s}"]
+    base = [r[2] for r in rows if r[0] == next(iter(VARIANTS))]
     for name in VARIANTS:
         cell = [r for r in rows if r[0] == name]
+        b = sum(1 for x, r in zip(base, cell) if not x and r[2])
+        c = sum(1 for x, r in zip(base, cell) if x and not r[2])
         ok, view = sum(r[2] for r in cell), sum(r[3] for r in cell)
         lo, hi = wilson(ok, n)
         by_seed = " ".join(f"{sum(r[2] for r in cell if r[1] == s):>6d}/{per_seed[s]:<3d}" for s in SEEDS)
         lines.append(f"{name:46s} {ok:>4d}/{n:<3d} {100 * ok / n:5.0f}% {lo:6.0f} to {hi:3.0f}% {by_seed} {view:>4d}/{n:<3d} "
-                     f"{np.mean([r[4] for r in cell]):14.2f} deg {np.nanmean([r[5] for r in cell]):8.2f} deg")
+                     f"{np.mean([r[4] for r in cell]):14.2f} deg {np.nanmean([r[5] for r in cell]):8.2f} deg"
+                     f"   +{b:<2d} -{c:<2d} {p_text(mcnemar_p(b, c))}")
     lines += ["", f"total wall time {time.time() - t_start:.0f} s ({len(VARIANTS) * n} runs in parallel processes)"]
     text = "\n".join(lines) + "\n"
     print(text, end="")
