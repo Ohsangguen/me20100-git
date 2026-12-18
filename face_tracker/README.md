@@ -28,8 +28,9 @@ python main.py track --trajectory wander --speed 0.5 --perception camera --laten
 python main.py benchmark --n 100 --seed 2026 --min-duration 10 --out results/benchmark_seed2026.csv   # oracle: 궤적 100 × 전략 3 × 지연 3 × 주기 3
 python main.py benchmark --n 100 --seed 2026 --perception camera --taus 0.05 --rates 30 --latencies 0 0.1 0.3 0.5 --fps 18 --min-duration 10 --out results/benchmark_camera_seed2026.csv
 python main.py benchmark --n 100 --seed 2026 --real --taus 0.08 0.2 --rates 30 --latencies 0.1 0.3 --min-duration 10 --out results/benchmark_real_tau_seed2026.csv
+python main.py benchmark --n 100 --seed 2026 --strategies ik predictive --taus 0.05 --rates 30 --start-in-view --perception camera --latencies 0 --fps 30 --min-duration 10 --out results/benchmark_camera_inview_lat0_fps30_seed2026.csv   # 극한 경우: camera를 oracle에 맞춤
 
-python main.py identify --session data/real_sessions/track_20261103_014608.csv            # PINN으로 서보 시정수 식별 (PyTorch 필요, 약 1분)
+python main.py identify --session data/real_sessions/track_20261103_014608.csv            # PINN으로 서보 시정수 식별 (PyTorch 필요, 노트북 CPU에서 약 2~4분)
 python pinn_experiments.py                         # PINN 실험 4종 → results/pinn_servo_summary.txt, figures/pinn_*.png (Colab CPU 약 15분)
 python tau_study.py                                # 식별된 τ를 제어기에 넣었을 때의 추적 정확도 → results/tau_study_summary.txt
 python factor_isolation.py                         # 실험 설정에서 한 요인씩 이상화 → results/factor_isolation.txt
@@ -43,8 +44,8 @@ python make_figures.py                             # figures/ 의 예시 그림 
 
 - 좌표: 베이스 원점, x 앞, y 왼쪽, z 위(m). 각도 입력은 deg, 내부는 rad.
 - `--strategy`: `ik`(매 주기 역기구학 재계산), `jacobian`(자코비안 속도 제어), `predictive`(얼굴 속도로 지연만큼 앞을 겨냥). `--tau` 서보 지연 시정수(s), `--rate` 제어 주기(Hz), `--max-velocity`·`--accel` 관절 속도·가속도 한계.
-- `--perception camera` 옵션: `--fps`, `--latency`, `--pixel-noise`, `--size-noise`, `--detect-prob`, `--order`(1 등속 / 2 등가속 외삽), `--no-latency-compensation`, `--coast`, `--lost-after`, `--no-scan`, `--deadband`, 제어기 모델 오차 `--fov-scale`·`--mount-error`·`--latency-error`. `--real`은 실측 프리셋.
-- 궤적: `static`, `line`, `lateral`, `stop_go`, `circle`, `waypoints`, `approach`(앞뒤), `bob`(상하), `wander`(3차원), `diagonal`, `random`, 또는 `--csv`(열 t,x,y,z; 열 순서 임의, `#` 주석, 불규칙 샘플링 허용; 첫 행 시각이 0이 됨). 제어기는 파일을 읽지 않는다.
+- `--perception camera` 옵션: `--fps`, `--latency`, `--pixel-noise`, `--size-noise`, `--detect-prob`, `--order`(1 등속 / 2 등가속 외삽), `--no-latency-compensation`, `--coast`, `--lost-after`, `--no-scan`, `--deadband`, 제어기 모델 오차 `--fov-scale`·`--mount-error`·`--latency-error`. `--real`은 실험 설정 프리셋.
+- 궤적: `static`, `line`, `lateral`, `stop_go`, `circle`, `waypoints`, `approach`(앞뒤), `bob`(상하), `wander`(3차원), `diagonal`, `random`, 또는 `--csv`(열 t,x,y,z; 열 순서 임의, `#` 주석, 불규칙 샘플링 허용; 시각은 증가해야 하며 같은 시각의 중복은 거부; 첫 행 시각이 0이 됨). 제어기는 파일을 읽지 않는다.
 - `--tau`는 세계(서보)의 참 시정수, `--tau-model`은 제어기가 믿는 값(생략하면 참값). `--real`의 τ는 PINN으로 식별한 0.20 s.
 - 판정: 얼굴이 처음 화면에 들어온 뒤 1 s부터 끝까지가 평가 구간이다. 이 구간이 2 s 이상이고 화면 이탈 ≤ 1 %, rms 조준 오차 ≤ 3° 이면 SUCCESS(구간이 2 s 미만이면 판정 불가로 FAIL). 벤치마크는 오차와 무관하게 화면 이탈 ≤ 1 %인 실행의 비율(in view)과, 궤적 앞에 붙인 정지 구간을 빼고 움직이는 구간만으로 내린 판정(moving)도 함께 적는다. 궤적 k의 난수는 (seed, k) 쌍으로 만들므로 시드가 다르면 궤적이 겹치지 않는다. `benchmark`의 `--out`을 생략하면 `results/benchmark_n<n>_seed<seed>.csv`에 쓴다. 출력에 획득 시각, 3° 도달 시각, 분실 비율, 검출 도착 비율을 함께 찍는다.
 - 로봇 파라미터는 `data/so101.json`이고 `extract_urdf.py`로 공식 URDF(`../data/so101_new_calib.urdf`)에서 추출했다.
@@ -72,8 +73,8 @@ python make_figures.py                             # figures/ 의 예시 그림 
 | `visualize.py`, `make_figures.py` | 오차·카메라 뷰·관절 그래프, 3D 애니메이션(GIF); 예시 그림, 구조도(`figures/architecture.png`), 벤치마크 요약 그림(`figures/benchmark_overview.png`) 일괄 생성 |
 | `web/` | 브라우저 대화형 시뮬레이터: `face_tracker_sim.html`(3D 팔·카메라 화면·그래프·관절 바, 마우스로 얼굴 끌기, CSV 파일 입력, oracle/camera 전환), `engine.js`(Python 엔진의 JS 포팅), `engine_cli.js`(node용, 테스트에서 사용) |
 | `main.py` | CLI (`fk`, `point`, `track`, `benchmark`, `identify`) |
-| `tests/` | `test_kinematics.py`(단위 27), `test_ik.py`(단위 14), `test_trajectories.py`(단위 12), `test_perception.py`(단위 14), `test_pinn_servo.py`(단위 11, PyTorch 없으면 4개 건너뜀), `test_tracker.py`(통합 29), `test_camera_tracking.py`(통합 13), `test_system.py`(시스템 33), `test_grader_files.py`(시스템 8), `test_web_engine.py`(JS 엔진 = Python 엔진 14, node 필요) |
-| `mutation_check.py` | 변이 검사 (34종) |
+| `tests/` | `test_kinematics.py`(단위 27), `test_ik.py`(단위 14), `test_trajectories.py`(단위 13), `test_perception.py`(단위 15), `test_pinn_servo.py`(단위 11, PyTorch 없으면 4개 건너뜀), `test_tracker.py`(통합 29), `test_camera_tracking.py`(통합 13), `test_system.py`(시스템 33), `test_grader_files.py`(시스템 9), `test_web_engine.py`(JS 엔진 = Python 엔진 14, node 필요) |
+| `mutation_check.py` | 변이 검사 (35종) |
 | `data/`, `results/`, `figures/` | 로봇 파라미터·예시 궤적(`face_example.csv`, 뒤에서 걸어 들어오는 `face_from_behind.csv`), 실물 팔 세션 기록(`real_sessions/`, 열 t, pan_cmd, pan_present 등), 결과 CSV와 요약, 그림과 애니메이션(`figures/README_figures.txt`에 각 그림의 명령과 출력) |
 
 ## 브라우저 시뮬레이터 (`web/face_tracker_sim.html`)
@@ -99,13 +100,13 @@ URL 매개변수로 설정을 지정할 수 있다: `face_tracker_sim.html?kind=
 
 ## 버전 관리
 
-Git으로 관리한다. 저장소: https://github.com/Ohsangguen/me20100-git . `git log --oneline`으로 단계를 볼 수 있다: 설계(기획안, 안내문, URDF) → 시뮬레이터·제어기·테스트·벤치마크 → PINN 서보 식별과 제어기 반영 → 프로파일링, 알고리즘 선택 근거, 보고서 정리 → 요구사항 충족 표, 재현 스크립트, 구조도.
+Git으로 관리한다. 저장소: https://github.com/Ohsangguen/me20100-git . `git log --oneline`으로 단계를 볼 수 있다: 설계(기획안, 안내문, URDF) → 시뮬레이터·제어기·테스트·벤치마크 → PINN 서보 식별과 제어기 반영 → 프로파일링, 알고리즘 선택 근거, 보고서 정리 → 요구사항 충족 표, 재현 스크립트, 구조도 → 조준 오차 정의 수정과 전체 재계산 → 관절값 보간, 입력 검사 보강, 보고서 축약.
 
 ## 과제 채점 항목 대응 (공식 안내의 7개 항목)
 
 | 항목 | 위치 |
 |---|---|
-| 1. 문제 정의와 요구사항 | `REPORT.md` 1절 (입력·출력·가정·제약, 요구사항 F1~F3·P1과 수치 목표) |
+| 1. 문제 정의와 요구사항 | `REPORT.md` 1절 (입력·출력·가정·판정, 요구사항 C1, F1~F4, P1, P2와 수치 목표) |
 | 2. 프로그램 설계와 코드 구조 | 위 파일 구성 표, `REPORT.md` 2절 (모듈 책임, 데이터 흐름, 월드·제어기 분리), 3절 (알고리즘 선택 근거) |
 | 3. 구현과 정확성 | `kinematics.py`, `ik.py`, `perception.py`, `tracker.py`, `simulate.py`, `web/engine.js`, `REPORT.md` 5절 결과 |
 | 4. 테스트와 검증 | 단위: `tests/test_kinematics.py`, `tests/test_ik.py`, `tests/test_trajectories.py`, `tests/test_perception.py`, `tests/test_pinn_servo.py` / 통합: `tests/test_tracker.py`, `tests/test_camera_tracking.py` / 시스템: `tests/test_system.py`, `tests/test_grader_files.py`, `tests/test_web_engine.py`, `benchmark.py` / 검증: `REPORT.md` 4~5절 (해석해, 극한 경우, 독립 계산, 요인 분리, 모델 오차), `mutation_check.py` |
