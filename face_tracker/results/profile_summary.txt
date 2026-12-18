@@ -1,74 +1,74 @@
-1. One tracking run (30 Hz; camera mode = real settings), best of 7.  face_from_behind.csv starts behind
+1. One tracking run (30 Hz; camera mode = experiment settings), best of 7.  face_from_behind.csv starts behind
    the arm: global IK acquisition (oracle) or scan (camera).  Budget: mean period dt/5 = 6.67 ms, worst period dt = 33.3 ms
    worst period: the slowest period of a run; 'quietest run' = smallest such value of the 7 runs (interruptions by
    other processes removed), 'all runs' = largest of all 7 x periods (interruptions included)
    trajectory            perception  strategy     simulated [s]  periods  wall time [s]  mean period [ms]  worst period [ms]: quietest run, all runs
-   face_example.csv      oracle      ik                  12.0      361          1.14             3.15                   6.20         7.66  ok
-   face_example.csv      oracle      jacobian            12.0      361          1.39             3.86                   6.62        12.11  ok
-   face_example.csv      oracle      predictive          12.0      361          1.26             3.49                   5.78         7.31  ok
-   face_example.csv      camera      ik                  12.0      361          1.22             3.37                   6.27         8.86  ok
-   face_example.csv      camera      jacobian            12.0      361          1.20             3.33                   6.67        11.16  ok
-   face_example.csv      camera      predictive          12.0      361          1.33             3.69                   7.20        10.34  ok
-   face_from_behind.csv  oracle      ik                  10.0      301          1.09             3.61                  16.06        26.31  ok
-   face_from_behind.csv  oracle      jacobian            10.0      301          1.13             3.75                   7.34        12.08  ok
-   face_from_behind.csv  oracle      predictive          10.0      301          1.10             3.65                   8.75        11.54  ok
-   face_from_behind.csv  camera      ik                  10.0      301          0.67             2.22                   7.77        11.87  ok
-   face_from_behind.csv  camera      jacobian            10.0      301          0.62             2.06                   6.33         8.20  ok
-   face_from_behind.csv  camera      predictive          10.0      301          0.67             2.24                   5.81         9.42  ok
+   face_example.csv      oracle      ik                  12.0      361          1.22             3.38                   5.97         8.34  ok
+   face_example.csv      oracle      jacobian            12.0      361          1.01             2.79                   6.39         8.71  ok
+   face_example.csv      oracle      predictive          12.0      361          1.27             3.51                   6.44         9.14  ok
+   face_example.csv      camera      ik                  12.0      361          1.40             3.87                   8.24        11.27  ok
+   face_example.csv      camera      jacobian            12.0      361          1.21             3.35                   7.64        10.31  ok
+   face_example.csv      camera      predictive          12.0      361          1.46             4.03                   8.02        10.00  ok
+   face_from_behind.csv  oracle      ik                  10.0      301          1.14             3.79                  16.02        23.24  ok
+   face_from_behind.csv  oracle      jacobian            10.0      301          1.04             3.46                   6.98        12.73  ok
+   face_from_behind.csv  oracle      predictive          10.0      301          1.14             3.80                   6.37        10.83  ok
+   face_from_behind.csv  camera      ik                  10.0      301          0.69             2.30                   6.74         9.29  ok
+   face_from_behind.csv  camera      jacobian            10.0      301          0.65             2.17                   6.70        10.39  ok
+   face_from_behind.csv  camera      predictive          10.0      301          0.67             2.23                   6.46         8.97  ok
 
    other control rates (predictive, face_example.csv, best of 5); the budget is dt/5 of that rate
    rate [Hz]  perception  periods  mean period [ms]  budget [ms]
-          30  oracle          361              3.34         6.67  ok
-          30  camera          361              3.92         6.67  ok
-          60  oracle          721              3.39         3.33  OVER
-          60  camera          721              3.46         3.33  OVER
-         100  oracle         1201              3.26         2.00  OVER
-         100  camera         1201              3.34         2.00  OVER
+          30  oracle          361              3.44         6.67  ok
+          30  camera          361              4.16         6.67  ok
+          60  oracle          721              3.30         3.33  ok
+          60  camera          721              3.72         3.33  OVER
+         100  oracle         1201              3.60         2.00  OVER
+         100  camera         1201              3.57         2.00  OVER
 
-2. cProfile of one run (camera, real settings, predictive): 2.15 s under the profiler, 361 periods
+2. cProfile of one run (camera, experiment settings, predictive): 2.30 s under the profiler, 361 periods
    (the profiler itself roughly doubles the time; the shares are what matter)
    by module, own time:
-      kinematics.py                                   1.02 s   47.3 %
-      numpy                                           0.58 s   26.8 %
-      other (Python built-ins, standard library)      0.44 s   20.2 %
+      kinematics.py                                   1.09 s   47.3 %
+      numpy                                           0.62 s   26.9 %
+      other (Python built-ins, standard library)      0.46 s   20.1 %
       tracker.py                                      0.08 s    3.5 %
       perception.py                                   0.03 s    1.2 %
-      ik.py                                           0.01 s    0.4 %
       simulate.py                                     0.01 s    0.4 %
+      ik.py                                           0.01 s    0.4 %
       trajectories.py                                 0.00 s    0.2 %
       profile_run.py                                  0.00 s    0.0 %
    top functions of this project, cumulative time (includes the functions they call):
       cumulative [s]   share   own [s]    calls   calls/period   function
-              2.15   99.9 %     0.01        1          0.0   simulate.py:run
-              1.65   76.6 %     0.01      361          1.0   tracker.py:step_camera
-              1.63   75.8 %     0.33     7914         21.9   kinematics.py:frames
-              1.52   70.5 %     0.02     7210         20.0   kinematics.py:camera_pose
-              1.44   67.2 %     0.00      352          1.0   tracker.py:target_command
-              1.41   65.8 %     0.01      352          1.0   tracker.py:desired_velocity
-              1.03   47.8 %     0.50    39570        109.6   kinematics.py:axis_angle_to_matrix
-              0.75   35.1 %     0.00      352          1.0   tracker.py:null_space_velocity
-              0.75   35.0 %     0.01      352          1.0   tracker.py:level_gradient
-              0.74   34.4 %     0.01     3520          9.8   tracker.py:c
+              2.30   99.9 %     0.01        1          0.0   simulate.py:run
+              1.77   76.8 %     0.01      361          1.0   tracker.py:step_camera
+              1.74   75.6 %     0.34     7914         21.9   kinematics.py:frames
+              1.62   70.2 %     0.02     7210         20.0   kinematics.py:camera_pose
+              1.55   67.4 %     0.00      352          1.0   tracker.py:target_command
+              1.52   66.1 %     0.01      352          1.0   tracker.py:desired_velocity
+              1.11   48.2 %     0.54    39570        109.6   kinematics.py:axis_angle_to_matrix
+              0.80   34.9 %     0.00      352          1.0   tracker.py:null_space_velocity
+              0.80   34.8 %     0.01      352          1.0   tracker.py:level_gradient
+              0.79   34.3 %     0.01     3520          9.8   tracker.py:c
 
 3. Recorded times of the long jobs, read from the result files (each measured where that file was produced)
-   benchmark_camera_inview_lat0_seed2026         47 s
-   benchmark_camera_seed2026                    111 s
-   benchmark_camera_seed2027                    178 s
-   benchmark_inview_seed2026                     44 s
-   benchmark_noisy_seed2026                      15 s
-   benchmark_real_inview_lat100_seed2026         16 s
-   benchmark_real_inview_seed2026                15 s
-   benchmark_real_seed2026                       64 s
-   benchmark_real_tau_seed2026                  125 s
-   benchmark_real_tau_seed2027                  288 s
-   benchmark_seed2026                           308 s
-   benchmark_seed2027                           535 s
+   benchmark_camera_inview_lat0_seed2026         25 s
+   benchmark_camera_seed2026                    221 s
+   benchmark_camera_seed2027                    214 s
+   benchmark_inview_seed2026                     23 s
+   benchmark_noisy_seed2026                      14 s
+   benchmark_real_inview_lat100_seed2026         15 s
+   benchmark_real_inview_seed2026                16 s
+   benchmark_real_seed2026                      130 s
+   benchmark_real_tau_seed2026                  155 s
+   benchmark_real_tau_seed2027                  184 s
+   benchmark_seed2026                           359 s
+   benchmark_seed2027                           438 s
    PINN training, session 014406 (236 samples)         98 s
    PINN training, session 014608 (347 samples)        102 s
    PINN training, session 014804 (377 samples)        104 s
    PINN experiments, all 12 trainings           924 s
-   tau_study                                     99 s
-   factor_isolation                              85 s
-   model_error_study                             64 s
-   test suite (170 tests)                                   126 s
-   sum of the jobs above (single PINN trainings are part of the experiments)     3044 s = 51 min
+   tau_study                                    168 s
+   factor_isolation                             176 s
+   model_error_study                             95 s
+   test suite (175 tests)                                   103 s
+   sum of the jobs above (single PINN trainings are part of the experiments)     3260 s = 54 min

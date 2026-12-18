@@ -3,15 +3,20 @@ Sensitivity to errors of the controller's model: camera perception, predictive, 
 camera pointed at the face at t = 0.  One model error per row.  95 % = Wilson interval of the success rate.
 
 controller model                                    success   rate   95 % interval  in view   mean settled rms
-exact model                                          33/37     89%     75 to  96%   35/37            4.27 deg
-field of view believed 10 % smaller                  33/37     89%     75 to  96%   35/37            4.31 deg
-field of view believed 10 % larger                   34/37     92%     79 to  97%   35/37            4.19 deg
-camera mounting believed tilted by 2 deg             33/37     89%     75 to  96%   35/37            4.32 deg
-camera mounting believed tilted by 5 deg             33/37     89%     75 to  96%   35/37            4.28 deg
-latency believed 0.03 s shorter                      33/37     89%     75 to  96%   35/37            4.41 deg
-latency believed 0.03 s longer                       33/37     89%     75 to  96%   35/37            4.25 deg
-latency believed 0.1 s shorter (no compensation)      0/37      0%      0 to   9%    0/37           42.47 deg
-latency believed 0.1 s longer                         0/37      0%      0 to   9%    0/37           41.66 deg
-latency believed 0.2 s longer                         0/37      0%      0 to   9%    0/37           65.24 deg
+exact model                                          33/37     89%     75 to  96%   34/37            4.43 deg
+field of view believed 10 % smaller                  33/37     89%     75 to  96%   34/37            4.04 deg
+field of view believed 10 % larger                   33/37     89%     75 to  96%   34/37            4.47 deg
+camera mounting believed tilted by 2 deg             33/37     89%     75 to  96%   34/37            4.28 deg
+camera mounting believed tilted by 5 deg             33/37     89%     75 to  96%   34/37            4.59 deg
+latency believed 0.10 s shorter (no compensation)     0/37      0%      0 to   9%    0/37           57.93 deg
+latency believed 0.07 s shorter                      11/37     30%     17 to  46%   29/37           14.45 deg
+latency believed 0.05 s shorter                      17/37     46%     31 to  62%   34/37            6.76 deg
+latency believed 0.03 s shorter                      32/37     86%     72 to  94%   34/37            4.68 deg
+latency believed 0.03 s longer                       33/37     89%     75 to  96%   35/37            4.34 deg
+latency believed 0.04 s longer                       32/37     86%     72 to  94%   34/37            4.49 deg
+latency believed 0.05 s longer                        0/37      0%      0 to   9%    2/37           22.56 deg
+latency believed 0.07 s longer                        0/37      0%      0 to   9%    0/37           29.34 deg
+latency believed 0.10 s longer                        0/37      0%      0 to   9%    0/37           51.81 deg
+latency believed 0.20 s longer                        0/37      0%      0 to   9%    0/37           73.39 deg
 
-total wall time 64 s (370 runs in parallel processes)
+total wall time 95 s (555 runs in parallel processes)

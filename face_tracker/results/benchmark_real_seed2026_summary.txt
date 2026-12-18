@@ -1,19 +1,20 @@
-Benchmark: n=100 trajectories per cell, seed=2026, perception=camera (real SO-101 settings: 45 deg/s, 250 deg/s^2, pixel noise 8 px, detection 90 %), trajectories held to >= 10 s
+Benchmark: n=100 trajectories per cell, seed=2026, perception=camera (settings of the real-arm experiment: 45 deg/s, 250 deg/s^2, pixel noise 8 px, detection 90 %), trajectories held to >= 10 s
   success = one second after the face is first in view: out of view <= 1 % and rms error <= 3.0 deg (evaluation window of at least 2 s)
   in view = the weaker goal: out of view <= 1 % in the same window, whatever the pointing error
   moving  = the success verdict on the moving part only: the window starts no earlier than the end of the
             stand-still phase put in front of a short trajectory (window of at least 0.5 s)
+  the face moves (> 0.05 m/s) in 45 % of the evaluation window on average (moving part: 60 %; the rest are stops inside the trajectories)
 
   strategy    tau [ms] rate [Hz] lat [ms]   fps  success   moving  in view  rms err  settled  max err out of view*  saturated  acquire  ms/period
-  ik                80        30      100    18    31.0%    22.0%    67.0%    39.44    15.36    80.91       13.18%     47.37%     2.59       6.17
-  ik                80        30      300    18    10.0%     7.0%    57.0%    41.10    19.08    83.29       16.51%     55.03%     2.59       7.16
-  jacobian          80        30      100    18    29.0%    16.0%    73.0%    39.10    15.07    80.10       11.46%     39.92%     2.59       3.82
-  jacobian          80        30      300    18    11.0%     7.0%    63.0%    41.11    19.04    83.22       14.86%     44.08%     2.59       5.52
-  predictive        80        30      100    18    33.0%    28.0%    72.0%    38.96    14.71    80.01       11.34%     42.69%     2.59       4.49
-  predictive        80        30      300    18    13.0%     7.0%    62.0%    41.00    18.88    83.13       14.73%     45.82%     2.59       3.81
+  ik                80        30      100    18    25.0%    16.0%    67.0%    39.80    15.98    81.08       13.69%     47.71%     2.62      13.35
+  ik                80        30      300    18     8.0%     7.0%    54.0%    41.40    19.42    83.57       16.22%     57.24%     2.62      13.38
+  jacobian          80        30      100    18    22.0%    13.0%    70.0%    39.43    15.62    80.47       11.61%     40.20%     2.62       7.98
+  jacobian          80        30      300    18     9.0%     7.0%    63.0%    41.41    19.39    83.51       14.36%     45.07%     2.62      14.60
+  predictive        80        30      100    18    27.0%    19.0%    70.0%    39.52    15.53    80.79       11.90%     43.65%     2.62      13.06
+  predictive        80        30      300    18     8.0%     4.0%    61.0%    41.62    19.66    84.00       14.76%     47.91%     2.62       7.13
 
   success by face speed (ik, tau 80 ms, 30 Hz):
-    0.0-0.5 m/s:  67.6 % of 37 (settled rms 10.37 deg, in view 91.9 %)
-    0.5-1.0 m/s:  13.9 % of 36 (settled rms 11.85 deg, in view 66.7 %)
-    1.0-1.5 m/s:   3.7 % of 27 (settled rms 26.88 deg, in view 33.3 %)
-  total wall time 64 s; results written to results/benchmark_real_seed2026.csv
+    0.0-0.5 m/s:  54.1 % of 37 (settled rms 10.82 deg, in view 91.9 %)
+    0.5-1.0 m/s:  11.1 % of 36 (settled rms 12.63 deg, in view 66.7 %)
+    1.0-1.5 m/s:   3.7 % of 27 (settled rms 27.51 deg, in view 33.3 %)
+  total wall time 130 s; results written to results/benchmark_real_seed2026.csv

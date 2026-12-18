@@ -1,16 +1,19 @@
-Factor isolation: predictive strategy, camera perception, real settings (servo tau 0.20 s), 30 Hz;
+Factor isolation: predictive strategy, camera perception, experiment settings (servo tau 0.20 s), 30 Hz;
 67 random trajectories with max face speed <= 0.5 m/s among the 100 of each benchmark seed (seed 2026: 37, seed 2027: 30; held to >= 10 s),
 camera pointed at the face at t = 0.  One factor is changed per row.  95 % = Wilson interval of the success rate.
+rms in view = settled rms over the periods with the face in the image (comparable to the real logs, which only
+hold an error while the face is detected).
 
-variant                                         success   rate   95 % interval  seed 2026  seed 2027  in view   mean settled rms
-real settings (latency 0.3 s)                    16/67     24%     15 to  35%     10/37       6/30    55/67            9.06 deg
-fast servos (3 rad/s, no acceleration limit)     26/67     39%     28 to  51%     15/37      11/30    59/67            6.83 deg
-no servo lag (tau = 0)                           34/67     51%     39 to  62%     20/37      14/30    60/67            7.04 deg
-30 fps                                           19/67     28%     19 to  40%     12/37       7/30    56/67            8.51 deg
-no pixel noise, no missed detections             19/67     28%     19 to  40%     11/37       8/30    56/67            8.85 deg
-latency 0.1 s                                    42/67     63%     51 to  73%     24/37      18/30    61/67            5.96 deg
-latency 0                                        49/67     73%     61 to  82%     28/37      21/30    63/67            4.33 deg
-estimator: second order (acceleration)            0/67      0%      0 to   5%      0/37       0/30    56/67           10.74 deg
-estimator: velocity window 0.5 s                 12/67     18%     11 to  29%      7/37       5/30    55/67           10.09 deg
+variant                                         success   rate   95 % interval  seed 2026  seed 2027  in view   mean settled rms  rms in view
+experiment settings (latency 0.3 s)              11/67     16%      9 to  27%      7/37       4/30    53/67            9.20 deg     6.06 deg
+servo speed and detection rate as logged (90 deg/s, 10 fps)   12/67     18%     11 to  29%      7/37       5/30    53/67           10.07 deg     6.04 deg
+fast servos (3 rad/s, no acceleration limit)     29/67     43%     32 to  55%     16/37      13/30    59/67            5.83 deg     4.59 deg
+no servo lag (tau = 0)                           28/67     42%     31 to  54%     17/37      11/30    59/67            7.81 deg     4.99 deg
+30 fps                                           13/67     19%     12 to  30%      8/37       5/30    55/67            8.90 deg     5.85 deg
+no pixel noise, no missed detections             15/67     22%     14 to  34%     10/37       5/30    55/67            9.25 deg     5.83 deg
+latency 0.1 s                                    40/67     60%     48 to  71%     23/37      17/30    61/67            6.36 deg     4.07 deg
+latency 0                                        48/67     72%     60 to  81%     28/37      20/30    61/67            4.51 deg     2.61 deg
+estimator: second order (acceleration)            0/67      0%      0 to   5%      0/37       0/30    55/67           10.77 deg     7.49 deg
+estimator: velocity window 0.5 s                  8/67     12%      6 to  22%      5/37       3/30    53/67           10.01 deg     6.36 deg
 
-total wall time 85 s (603 runs in parallel processes)
+total wall time 176 s (670 runs in parallel processes)

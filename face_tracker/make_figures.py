@@ -14,7 +14,7 @@ from main import main
 
 RUNS = {
     "success_lateral_predictive": "--trajectory lateral --speed 0.8 --strategy predictive --animate figures/success_lateral_predictive.gif",
-    "success_line_fast_ik": "--trajectory line --speed 1.2 --strategy ik",
+    "fail_line_fast_ik": "--trajectory line --speed 1.2 --strategy ik",
     "success_circle_predictive": "--trajectory circle --speed 0.5 --strategy predictive",
     "csv_noisy_predictive": "--csv data/face_example.csv --strategy predictive --noise 0.02 --dropout 0.1",
     "fail_lateral_jacobian_lag100ms": "--trajectory lateral --speed 0.8 --strategy jacobian --tau 0.1 --rate 15",
@@ -22,7 +22,7 @@ RUNS = {
     "camera_csv_real_success": "--csv data/face_example.csv --real --strategy predictive",
     "camera_line_slow_real_success": "--trajectory line --speed 0.3 --real --strategy predictive --animate figures/camera_line_slow_real_success.gif",
     "camera_lateral_latency300_fail": "--trajectory lateral --speed 0.8 --perception camera --latency 0.3 --strategy predictive",
-    "camera_lateral_latency100_success": "--trajectory lateral --speed 0.8 --perception camera --latency 0.1 --strategy predictive",
+    "camera_lateral_latency100_fail": "--trajectory lateral --speed 0.8 --perception camera --latency 0.1 --strategy predictive",
     "camera_lateral_nocompensation_fail": "--trajectory lateral --speed 0.5 --perception camera --latency 0.3 --strategy jacobian --no-latency-compensation",
     "camera_scan_from_behind": "--csv data/face_from_behind.csv --perception camera --strategy predictive --animate figures/camera_scan_from_behind.gif",
     "camera_wander_latency100_success": "--trajectory wander --speed 0.5 --duration 12 --perception camera --latency 0.1 --strategy predictive",
